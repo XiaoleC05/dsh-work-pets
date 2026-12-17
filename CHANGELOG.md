@@ -1,5 +1,9 @@
 # 变更日志
 
+## 0.2.2 — 2026-12-18
+
+- 像素办公室门与座位按钮的 Tooltip 源码归位到 src/client/tooltip.js，构建、模块引用与测试改为独立仓库路径。提示框样式对齐 DSH 原生 Tooltip：transform 定位、data-align/data-side、z-index 100、主题 token 不再带硬编码兜底。重新生成 client.js。
+
 ## 0.2.1 — 2026-12-17
 
 - 办公室门与座位接入自有共享 Tooltip 基础，替换原生 `title` 并保留 `aria-label`；共享 Tooltip 源内联进客户端 bundle。

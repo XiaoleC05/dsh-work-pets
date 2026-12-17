@@ -2,7 +2,7 @@ import { departure, entrancePlan, nextTransition, spriteAction } from './motion.
 import { currentWorkspace, recentWorkspaceSessions } from './session-panel.js'
 import { childAddress } from './agent-tree.js'
 import { mergeCompletionNotices, pruneCompletionNotices, shouldOfferSessionJump, shouldShowCompletionNotice } from './office-store.js'
-import { createTooltip } from '../../../../shared/ui/tooltip/tooltip.js'
+import { createTooltip } from './tooltip.js'
 
 export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
   const h = React.createElement

@@ -270,16 +270,43 @@ function leadingCategory(categories) {
     /**
  * Shared Tooltip and placement for the self-developed DSH plugins.
  *
- * Local implementation modelled on the host primitive Tooltip (MIT, 0.3.0-rc.3):
- * fixed-position bubble, preferred side then opposite then perpendicular, 12px
- * viewport margin, hover/focus triggers and Escape dismissal. It imports no
- * host UI module and renders its bubble in place (no portal), so each plugin
- * bundle stays self-contained.
+ * Local copy of the host primitive Tooltip styling (MIT, 0.3.0-rc.3):
+ * fixed-position bubble, transform-based sides, data-align edges, preferred
+ * side then opposite then perpendicular, 12px viewport margin, hover/focus
+ * triggers and Escape dismissal. It imports no host UI module and renders its
+ * bubble in place (no portal), so each plugin bundle stays self-contained.
  */
 
 const TOOLTIP_CSS = `
-.dsh-tooltip{display:inline-flex;align-items:safe center;gap:8px;position:fixed;z-index:1100;width:max-content;box-sizing:border-box;max-width:min(50vw, calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;padding:3px 7px;border-radius:var(--dsw-radius-sm, 6px);background:var(--dsw-alias-tooltip-bg, #1f2328);color:var(--dsw-alias-tooltip-label, #ffffff);font-size:13px;line-height:20px;white-space:pre-line;overflow-wrap:break-word;pointer-events:none;animation:dsh-tooltip-in 150ms var(--ds-ease-in-out, ease);text-align:left}
+.dsh-tooltip{
+  display:inline-flex;
+  align-items:safe center;
+  gap:8px;
+  position:fixed;
+  z-index:100;
+  width:max-content;
+  box-sizing:border-box;
+  max-width:min(50vw, calc(100vw - 24px));
+  max-height:calc(100vh - 24px);
+  overflow:auto;
+  padding:3px 7px;
+  border-radius:var(--dsw-radius-sm);
+  background:var(--dsw-alias-tooltip-bg);
+  color:var(--dsw-alias-tooltip-label);
+  font-size:13px;
+  line-height:20px;
+  white-space:pre-line;
+  overflow-wrap:break-word;
+  pointer-events:none;
+  animation:dsh-tooltip-in 150ms var(--ds-ease-in-out);
+}
+:where(html[data-platform='darwin']) .dsh-tooltip{-webkit-app-region:no-drag}
 .dsh-tooltip-label{min-width:0}
+.dsh-tooltip[data-side='right'],.dsh-tooltip[data-side='left']{transform:translateY(-50%)}
+.dsh-tooltip[data-side='bottom']{transform:translateX(-50%)}
+.dsh-tooltip[data-side='top']{transform:translate(-50%,-100%)}
+.dsh-tooltip[data-side='bottom'][data-align='end']{transform:translateX(-100%)}
+.dsh-tooltip[data-side='top'][data-align='end']{transform:translate(-100%,-100%)}
 @keyframes dsh-tooltip-in{from{opacity:0}}
 @media (prefers-reduced-motion: reduce){.dsh-tooltip{animation:none}}
 `
@@ -385,8 +412,11 @@ function createTooltip(React) {
         const viewportHeight = typeof window !== 'undefined' && typeof window.innerHeight === 'number' ? window.innerHeight : 0
         const placement = placeTooltip({ anchor: { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }, width, height, viewportWidth, viewportHeight, side, align, gap })
         if (bubble.style) {
-          bubble.style.left = placement.left + 'px'
-          bubble.style.top = placement.top + 'px'
+          const horizontal = placement.side === 'right' || placement.side === 'left'
+          const offsetX = horizontal ? 0 : align === 'end' ? placement.width : placement.width / 2
+          const offsetY = horizontal ? placement.height / 2 : placement.side === 'top' ? placement.height : 0
+          bubble.style.left = (placement.left + offsetX) + 'px'
+          bubble.style.top = (placement.top + offsetY) + 'px'
           bubble.style.visibility = 'visible'
         }
         if (bubble.dataset) bubble.dataset.side = placement.side
@@ -476,6 +506,7 @@ function createTooltip(React) {
           role: 'tooltip',
           className: 'dsh-tooltip',
           'data-side': side,
+          'data-align': align,
           style: { left: 0, top: 0, visibility: 'hidden', ...(maxWidth === undefined ? {} : { maxWidth: 'min(' + maxWidth + 'px, calc(100vw - 24px))' }) },
         }, h('span', { className: 'dsh-tooltip-label' }, label))
       : null
