@@ -15,10 +15,17 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "index.js", "client.js", "cordis.patch.yml",
-    "src/host", "src/shared",
-    "locale/*.json", "assets", "docs",
-    "icon.svg", "README.md", "LICENSE"
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "src/host",
+    "src/shared",
+    "locale/*.json",
+    "assets",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "test": "node --test test/*.test.js",
@@ -33,7 +40,9 @@
   },
   "dsh": {
     "manifestVersion": 1,
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,
