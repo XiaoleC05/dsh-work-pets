@@ -1,0 +1,1393 @@
+#!/usr/bin/env node
+/**
+ * Optional local real-browser smoke test for the current client.js.
+ *
+ * Zero npm dependencies. It finds a local Edge/Chrome and the installed DSH
+ * app.asar, extracts the host React 19 chunks in memory only (never into the
+ * repo), injects them with a tiny window.__ModuleLoader__ shim and a fake ctx,
+ * then drives the real OfficeTab in headless Chromium through raw CDP.
+ *
+ * Missing browser / asar / React chunks or an unusable headless environment
+ * print SKIP and exit 0 so this stays optional. UI assertions fail with exit 1.
+ */
+import { spawn } from 'node:child_process'
+import {
+  closeSync, existsSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+export const REACT_CHUNK_FILES = Object.freeze([
+  'client.rolldown-runtime.js',
+  'client.react.js',
+  'client.react-dom.js',
+  'client.react-dom-client.js',
+])
+
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
+const DEFAULT_TIMEOUT_MS = 8000
+
+const HELP_TEXT = `Usage: node scripts/local-browser-regression.mjs [options]
+
+Optional, zero-dependency smoke test of the current client.js in headless
+Edge/Chrome with real React 19 extracted from the installed DSH app.asar.
+
+Options:
+  -h, --help           Show this help and exit.
+      --json           Print one JSON result object to stdout; no progress text.
+  -q, --quiet          Suppress progress lines; still print pass/fail summary.
+      --require        Treat SKIP as exit code 2 (default SKIP is exit 0).
+      --timeout <ms>   Per-wait timeout for page conditions (default ${DEFAULT_TIMEOUT_MS}).
+      --no-screenshots Do not capture PNG screenshots to the temp directory.
+
+Environment:
+  WP_BROWSER           Explicit browser executable path (wins over discovery).
+  WP_DSH_ASAR          Explicit path to DeepSeek Harness resources/app.asar.
+  WP_SMOKE_REQUIRE=1   Same as --require.
+
+Exit codes: 0 pass or optional skip, 1 UI/assertion failure, 2 usage or
+--require skip. Screenshots are written under the OS temp directory only.
+`
+
+/**
+ * @param {string[]} argv arguments after the script path
+ * @param {Record<string, string | undefined>} env
+ */
+export function parseCliArgs(argv = [], env = {}) {
+  const options = {
+    help: false,
+    json: false,
+    quiet: false,
+    require: env.WP_SMOKE_REQUIRE === '1',
+    timeoutMs: DEFAULT_TIMEOUT_MS,
+    screenshots: true,
+  }
+  const parseTimeout = raw => {
+    const value = Number(raw)
+    if (!Number.isInteger(value) || value < 1000 || value > 120000) {
+      throw new Error('--timeout must be an integer between 1000 and 120000 milliseconds')
+    }
+    return value
+  }
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]
+    if (arg === '--help' || arg === '-h') options.help = true
+    else if (arg === '--json') options.json = true
+    else if (arg === '--quiet' || arg === '-q') options.quiet = true
+    else if (arg === '--require') options.require = true
+    else if (arg === '--no-screenshots') options.screenshots = false
+    else if (arg === '--timeout') {
+      if (i + 1 >= argv.length) throw new Error('--timeout requires a value in milliseconds')
+      options.timeoutMs = parseTimeout(argv[++i])
+    } else if (arg.startsWith('--timeout=')) {
+      options.timeoutMs = parseTimeout(arg.slice('--timeout='.length))
+    } else {
+      throw new Error(`unknown option: ${arg}`)
+    }
+  }
+  return options
+}
+
+function addCandidate(list, seen, path, source, platform) {
+  if (typeof path !== 'string' || path.trim() === '') return
+  const clean = path.trim()
+  const key = platform === 'win32' ? clean.toLowerCase() : clean
+  if (seen.has(key)) return
+  seen.add(key)
+  list.push({ path: clean, source })
+}
+
+/** Candidate browser executables, highest priority first. WP_BROWSER wins exclusively. */
+export function browserCandidates(env = {}, platform = process.platform) {
+  const list = []
+  const seen = new Set()
+  if (env.WP_BROWSER) {
+    addCandidate(list, seen, env.WP_BROWSER, 'WP_BROWSER', platform)
+    return list
+  }
+  if (platform === 'win32') {
+    const dirs = [env['ProgramFiles(x86)'], env.ProgramFiles, env.LOCALAPPDATA].filter(Boolean)
+    for (const dir of dirs) {
+      addCandidate(list, seen, join(dir, 'Microsoft', 'Edge', 'Application', 'msedge.exe'), 'Edge', platform)
+    }
+    for (const dir of [env.ProgramFiles, env['ProgramFiles(x86)'], env.LOCALAPPDATA].filter(Boolean)) {
+      addCandidate(list, seen, join(dir, 'Google', 'Chrome', 'Application', 'chrome.exe'), 'Chrome', platform)
+    }
+    return list
+  }
+  if (platform === 'darwin') {
+    addCandidate(list, seen, '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', 'Edge', platform)
+    addCandidate(list, seen, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'Chrome', platform)
+    addCandidate(list, seen, '/Applications/Chromium.app/Contents/MacOS/Chromium', 'Chromium', platform)
+    return list
+  }
+  const names = ['microsoft-edge', 'microsoft-edge-stable', 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser']
+  const pathDirs = String(env.PATH ?? '').split(delimiter).filter(Boolean)
+  for (const name of names) {
+    for (const dir of pathDirs) addCandidate(list, seen, join(dir, name), 'PATH', platform)
+  }
+  return list
+}
+
+export function resolveBrowser(env = {}, platform = process.platform, exists = existsSync) {
+  for (const candidate of browserCandidates(env, platform)) {
+    if (exists(candidate.path)) return candidate
+  }
+  return null
+}
+
+/** Candidate DSH app.asar paths. WP_DSH_ASAR wins exclusively. */
+export function asarCandidates(env = {}, platform = process.platform) {
+  const list = []
+  const seen = new Set()
+  const add = (path, source) => addCandidate(list, seen, path, source, platform)
+  if (env.WP_DSH_ASAR) {
+    add(env.WP_DSH_ASAR, 'WP_DSH_ASAR')
+    return list
+  }
+  add(env.DSH_ASAR, 'DSH_ASAR')
+  for (const key of ['DSH_NODE_EXECUTABLE', 'DSH_EXECUTABLE', 'DSH_APP_EXECUTABLE']) {
+    if (!env[key]) continue
+    const dir = dirname(env[key])
+    add(join(dir, 'resources', 'app.asar'), key)
+    add(join(dir, 'app.asar'), key)
+  }
+  if (env.DSH_INSTALL_DIR) {
+    const normalized = env.DSH_INSTALL_DIR.replaceAll('\\', '/')
+    const at = normalized.toLowerCase().indexOf('.asar')
+    if (at > 0) add(normalized.slice(0, at + '.asar'.length), 'DSH_INSTALL_DIR')
+  }
+  if (platform === 'win32') {
+    for (const base of [env.LOCALAPPDATA, env.ProgramFiles, env['ProgramFiles(x86)']]) {
+      if (!base) continue
+      add(join(base, 'Programs', 'DeepSeekHarness', 'resources', 'app.asar'), 'default')
+      add(join(base, 'DeepSeekHarness', 'resources', 'app.asar'), 'default')
+      add(join(base, 'Programs', 'deepseek-harness', 'resources', 'app.asar'), 'default')
+    }
+  } else if (platform === 'darwin') {
+    add('/Applications/DeepSeek Harness.app/Contents/Resources/app.asar', 'default')
+    add('/Applications/DeepSeekHarness.app/Contents/Resources/app.asar', 'default')
+  } else {
+    add('/opt/DeepSeekHarness/resources/app.asar', 'default')
+    add('/opt/deepseek-harness/resources/app.asar', 'default')
+    add('/usr/lib/DeepSeekHarness/resources/app.asar', 'default')
+  }
+  return list
+}
+
+export function resolveAsarPath(env = {}, platform = process.platform, exists = existsSync) {
+  for (const candidate of asarCandidates(env, platform)) {
+    if (exists(candidate.path)) return candidate
+  }
+  return null
+}
+
+/** Parse the 16-byte asar prefix plus the JSON header bytes already read. */
+export function parseAsarHeader(fixed, jsonBytes) {
+  if (!Buffer.isBuffer(fixed) || fixed.length < 16) throw new Error('asar header prefix is shorter than 16 bytes')
+  if (fixed.readUInt32LE(0) !== 4) throw new Error('asar header prefix does not start with 4')
+  if (!Buffer.isBuffer(jsonBytes) || jsonBytes.length === 0) throw new Error('asar header JSON is empty')
+  if (jsonBytes.length !== fixed.readUInt32LE(12)) throw new Error('asar header JSON length does not match the prefix')
+  let header
+  try {
+    header = JSON.parse(jsonBytes.toString('utf8'))
+  } catch (error) {
+    throw new Error('asar header is not valid JSON: ' + error.message)
+  }
+  if (!header || typeof header !== 'object' || !header.files || typeof header.files !== 'object') {
+    throw new Error('asar header has no files table')
+  }
+  return { header, baseOffset: 8 + fixed.readUInt32LE(4) }
+}
+
+/** Flatten an asar header into POSIX paths. */
+export function flattenAsarEntries(header) {
+  const entries = []
+  const walk = (node, prefix) => {
+    for (const [name, entry] of Object.entries(node?.files ?? {})) {
+      if (!entry || typeof entry !== 'object') continue
+      const path = prefix ? prefix + '/' + name : name
+      if (entry.files && typeof entry.files === 'object') {
+        walk(entry, path)
+      } else if (typeof entry.size === 'number') {
+        entries.push({
+          path,
+          size: entry.size,
+          offset: entry.offset === undefined || entry.unpacked === true ? null : Number(entry.offset),
+          unpacked: entry.unpacked === true,
+        })
+      }
+    }
+  }
+  walk(header, '')
+  return entries
+}
+
+/**
+ * Find the @deepseek-ai/dsh-client-ui-react lib directory that holds all chunks
+ * needed to run React 19 + react-dom/client locally.
+ */
+export function findReactChunks(entriesOrPaths) {
+  const list = []
+  for (const item of entriesOrPaths ?? []) {
+    const raw = typeof item === 'string' ? item : item?.path
+    if (typeof raw === 'string' && raw !== '') list.push(raw.replaceAll('\\', '/'))
+  }
+  const candidates = []
+  for (const path of list) {
+    if (!path.endsWith('/dsh-client-ui-react/lib/client.react.js')) continue
+    const libDir = path.slice(0, -'client.react.js'.length)
+    const chunks = {}
+    let complete = true
+    for (const name of REACT_CHUNK_FILES) {
+      const hit = list.find(candidate => candidate === libDir + name)
+      if (!hit) { complete = false; break }
+      chunks[name] = hit
+    }
+    if (complete) candidates.push({ libDir, chunks })
+  }
+  candidates.sort((a, b) => {
+    const scope = dir => (dir.includes('/@deepseek-ai/') ? 0 : 1)
+    return scope(a.libDir) - scope(b.libDir) || a.libDir.localeCompare(b.libDir)
+  })
+  return candidates[0] ?? null
+}
+
+function readAsarIndex(file) {
+  const fd = openSync(file, 'r')
+  try {
+    const fixed = Buffer.alloc(16)
+    if (readSync(fd, fixed, 0, 16, 0) !== 16) throw new Error('app.asar is too short')
+    const stringLength = fixed.readUInt32LE(12)
+    if (stringLength <= 0 || stringLength > 128 * 1024 * 1024) throw new Error('app.asar header length looks invalid')
+    const jsonBytes = Buffer.alloc(stringLength)
+    if (readSync(fd, jsonBytes, 0, stringLength, 16) !== stringLength) throw new Error('app.asar header is truncated')
+    const { header, baseOffset } = parseAsarHeader(fixed, jsonBytes)
+    const entries = flattenAsarEntries(header)
+    const byPath = new Map(entries.map(entry => [entry.path, entry]))
+    return {
+      entries,
+      byPath,
+      baseOffset,
+      read(path) {
+        const entry = byPath.get(path)
+        if (!entry || entry.unpacked || entry.offset === null) throw new Error('app.asar entry is not available: ' + path)
+        const buffer = Buffer.alloc(entry.size)
+        const started = Date.now()
+        let read = 0
+        while (read < entry.size) {
+          const count = readSync(fd, buffer, read, entry.size - read, baseOffset + entry.offset + read)
+          if (count <= 0) throw new Error('short read in app.asar: ' + path)
+          read += count
+        }
+        if (Date.now() - started > 15000) throw new Error('reading app.asar entry was too slow: ' + path)
+        return buffer.toString('utf8')
+      },
+      close() {
+        try { closeSync(fd) } catch { /* already closed */ }
+      },
+    }
+  } catch (error) {
+    try { closeSync(fd) } catch { /* ignore */ }
+    throw error
+  }
+}
+
+function bestEffortChunkProblem(entries) {
+  const reactPaths = entries.map(entry => entry.path).filter(path => path.endsWith('/dsh-client-ui-react/lib/client.react.js'))
+  if (reactPaths.length === 0) {
+    return 'no .../dsh-client-ui-react/lib/client.react.js entry in app.asar (required chunks: ' + REACT_CHUNK_FILES.join(', ') + ')'
+  }
+  const libDir = reactPaths[0].slice(0, -'client.react.js'.length)
+  const present = new Set(entries.map(entry => entry.path))
+  const missing = REACT_CHUNK_FILES.filter(name => !present.has(libDir + name))
+  return `host React chunks missing in ${libDir}: ${missing.join(', ')}`
+}
+
+/**
+ * Pure verdict function over the facts gathered by the page harness. Kept
+ * free of DOM/browser code so it can be unit-tested quickly.
+ */
+export function summarizeSmoke(observed = {}) {
+  const checks = []
+  const check = (name, pass, detail = '') => {
+    checks.push({ name, ok: Boolean(pass), ...(pass ? {} : { detail }) })
+  }
+  const eq = (name, actual, expected) => {
+    check(name, Object.is(actual, expected), `expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`)
+  }
+  const initial = observed.initial ?? {}
+  const detail = observed.detail ?? {}
+  const closeDetail = observed.closeDetail ?? {}
+  const roster = observed.roster ?? {}
+  const helpOpen = observed.helpOpen ?? {}
+  const helpClose = observed.helpClose ?? {}
+  const finish = observed.finish ?? {}
+  const reduced = observed.reduced ?? {}
+  const finishStable = finish.stable ?? {}
+  const reducedStable = reduced.stable ?? {}
+
+  check('React 19 runtime loaded from host chunks', /^19\./.test(String(initial.reactVersion ?? '')), `version=${JSON.stringify(initial.reactVersion)}`)
+  eq('initial scene renders once', initial.scene, 1)
+  eq('initial backdrop SVG renders', initial.backdrop, 1)
+  eq('initial stage has 9 actors (root + 5 seated + 3 standby)', initial.actors, 9)
+  eq('initial stage has 6 desks', initial.desks, 6)
+  eq('initial DutyBar waiting count', initial.duty?.waiting, 2)
+  eq('initial DutyBar working count', initial.duty?.working, 8)
+  eq('initial DutyBar recent count', initial.duty?.recent, 0)
+  eq('initial DutyBar state', initial.duty?.state, 'normal')
+  eq('initial roster has 10 rows (incl. overflow)', initial.rosterRows, 10)
+  check('initial roster contains the overflow row', initial.overflowRow === true && Array.isArray(initial.rosterIds) && initial.rosterIds.includes('child-9'), `ids=${JSON.stringify(initial.rosterIds)}`)
+  check('overflow agent is not on stage', initial.actorPlacements?.india === undefined || initial.actorPlacements?.india === null, `placement=${JSON.stringify(initial.actorPlacements?.india)}`)
+  check('five sub seats plus root are seated on stage', ['主智能体', 'alpha', 'bravo', 'charlie', 'delta', 'echo'].every(name => initial.actorPlacements?.[name] === 'seat'), `placements=${JSON.stringify(initial.actorPlacements)}`)
+  check('three standby actors are on stage', ['foxtrot', 'golf', 'hotel'].every(name => initial.actorPlacements?.[name] === 'standby'), `placements=${JSON.stringify(initial.actorPlacements)}`)
+  eq('waiting reminder section is visible', initial.waitingNotice, true)
+  check('waiting reminder lists the waiting agents', /bravo/.test(String(initial.waitingNoticeText ?? '')) && /foxtrot/.test(String(initial.waitingNoticeText ?? '')), `text=${JSON.stringify(initial.waitingNoticeText)}`)
+  check('shortcut command registered with host shortcuts service', initial.shortcutCommandId === 'workPets.focusRoster', `id=${JSON.stringify(initial.shortcutCommandId)}`)
+  check('workspace data reached the session controls', initial.startButton === true && initial.workspaceTitleVisible === true, `startButton=${JSON.stringify(initial.startButton)} titleVisible=${JSON.stringify(initial.workspaceTitleVisible)}`)
+  eq('motion preference starts as no-preference', initial.reducedAtStart, false)
+
+  check('clicking an actor opens the detail card', detail.opened === true && detail.id === 'wp-office-detail' && detail.role === 'dialog', `opened=${detail.opened} id=${JSON.stringify(detail.id)} role=${JSON.stringify(detail.role)}`)
+  check('detail card receives focus', detail.activeElementIsCard === true, `activeElement=${JSON.stringify(detail.activeElementClass)}`)
+  check('detail card shows the clicked agent', detail.name === 'alpha' && String(detail.cardText ?? '').includes('alpha'), `name=${JSON.stringify(detail.name)}`)
+  check('Escape closes the detail card', closeDetail.closed === true)
+  check('Escape restores focus to the actor trigger', closeDetail.focusRestored === true, `activeElement=${JSON.stringify(closeDetail.activeElementClass)}`)
+
+  eq('roster search narrows to charlie', roster.queryRows, 1)
+  check('roster search result shows charlie', String(roster.queryText ?? '').includes('charlie'), `text=${JSON.stringify(roster.queryText)}`)
+  eq('clearing roster search restores 10 rows', roster.clearedRows, 10)
+  eq('roster waiting filter shows 2 rows', roster.waitingRows, 2)
+  check('waiting filter rows all carry wait tone', roster.waitingTonesOk === true)
+  eq('roster working filter shows 8 rows', roster.workingRows, 8)
+  check('working filter rows all carry run tone', roster.workingTonesOk === true)
+  eq('roster all filter restores 10 rows', roster.allRows, 10)
+  check('roster filter counts match the scenario', roster.filterCounts?.all === '10' && roster.filterCounts?.waiting === '2' && roster.filterCounts?.working === '8', `counts=${JSON.stringify(roster.filterCounts)}`)
+  check('global shortcut command resolves and focuses roster search', roster.shortcutResolveStatus === 'handled' && roster.shortcutFocusOk === true, `resolve=${JSON.stringify(roster.shortcutResolveStatus)} focused=${JSON.stringify(roster.shortcutFocusOk)}`)
+  check('slash key focuses roster search', roster.slashFocusOk === true)
+
+  check('help trigger opens the shortcut help panel', helpOpen.triggerPresent === true && helpOpen.panelOpen === true && helpOpen.panelId === 'wp-shortcut-help', `open=${JSON.stringify(helpOpen.panelOpen)} id=${JSON.stringify(helpOpen.panelId)}`)
+  check('help panel lists shortcut rows', helpOpen.rows >= 6, `rows=${JSON.stringify(helpOpen.rows)}`)
+  check('help panel shows the registered global shortcut row', helpOpen.globalRow === true)
+  check('help panel takes focus and marks the trigger expanded', helpOpen.focusInPanel === true && helpOpen.ariaExpanded === 'true', `focusInPanel=${JSON.stringify(helpOpen.focusInPanel)} expanded=${JSON.stringify(helpOpen.ariaExpanded)}`)
+  check('Escape closes help and restores focus to the trigger', helpClose.closed === true && helpClose.focusRestored === true, `closed=${JSON.stringify(helpClose.closed)} focus=${JSON.stringify(helpClose.focusRestored)}`)
+  check('? opens help and Escape closes it with focus restored', helpClose.questionOpened === true && helpClose.questionClosed === true && helpClose.questionFocusRestored === true, `opened=${JSON.stringify(helpClose.questionOpened)} closed=${JSON.stringify(helpClose.questionClosed)} focus=${JSON.stringify(helpClose.questionFocusRestored)}`)
+
+  check('finish observes the cheer phase', Array.isArray(finish.observedPhases) && finish.observedPhases.includes('cheer'), `phases=${JSON.stringify(finish.observedPhases)}`)
+  check('finish observes the leave phase', Array.isArray(finish.observedPhases) && finish.observedPhases.includes('leave'), `phases=${JSON.stringify(finish.observedPhases)}`)
+  check('standby actor promotes into the freed seat', finishStable.placements?.foxtrot === 'seat', `placements=${JSON.stringify(finishStable.placements)}`)
+  check('overflow actor backfills standby', finishStable.placements?.india === 'standby', `placements=${JSON.stringify(finishStable.placements)}`)
+  check('finished actor is gone after leaving', finishStable.placements?.alpha === undefined || finishStable.placements?.alpha === null, `placements=${JSON.stringify(finishStable.placements)}`)
+  check('roster drops the finished row and keeps 9 rows', finishStable.rosterRows === 9 && Array.isArray(finishStable.rosterIds) && !finishStable.rosterIds.includes('child-1'), `rows=${JSON.stringify(finishStable.rosterRows)} ids=${JSON.stringify(finishStable.rosterIds)}`)
+  check('finish settles with 9 present actors and 6 desks', finishStable.actors === 9 && finishStable.desks === 6 && finishStable.allPresent === true, `actors=${finishStable.actors} desks=${finishStable.desks} allPresent=${finishStable.allPresent}`)
+  eq('DutyBar after finish waiting count', finishStable.duty?.waiting, 2)
+  eq('DutyBar after finish working count', finishStable.duty?.working, 7)
+  eq('DutyBar after finish recent count', finishStable.duty?.recent, 1)
+  check('completion notice is visible after finish', finishStable.noticeVisible === true)
+  eq('waiting reminder remains for waiting agents after finish', finishStable.waitingNotice, true)
+
+  eq('reduced-motion media emulation is active', reduced.mediaMatches, true)
+  eq('no actor is left in a transient motion phase before reduced finish', reduced.beforeNonPresent, 0)
+  check('reduced motion finish skips cheer/leave phases', Array.isArray(reduced.charliePhases) && reduced.charliePhases.every(phase => phase !== 'cheer' && phase !== 'leave'), `phases=${JSON.stringify(reduced.charliePhases)}`)
+  check('reduced motion still applies promotion and removal', reducedStable.placements?.charlie === undefined || reducedStable.placements?.charlie === null, `placements=${JSON.stringify(reducedStable.placements)}`)
+  check('reduced motion promotes a standby actor into the freed seat', ['golf', 'hotel', 'india'].some(name => reducedStable.placements?.[name] === 'seat'), `placements=${JSON.stringify(reducedStable.placements)}`)
+  check('reduced motion keeps the remaining standby actors on stage', ['golf', 'hotel', 'india'].filter(name => reducedStable.placements?.[name] === 'standby').length === 2, `placements=${JSON.stringify(reducedStable.placements)}`)
+  check('reduced finish settles with 8 present actors and 8 roster rows', reducedStable.actors === 8 && reducedStable.allPresent === true && reducedStable.rosterRows === 8 && reducedStable.desks === 6, `actors=${reducedStable.actors} rows=${reducedStable.rosterRows} desks=${reducedStable.desks} allPresent=${reducedStable.allPresent}`)
+  eq('DutyBar under reduced finish waiting count', reducedStable.duty?.waiting, 2)
+  eq('DutyBar under reduced finish working count', reducedStable.duty?.working, 6)
+  eq('DutyBar under reduced finish recent count', reducedStable.duty?.recent, 2)
+  check('reduced finish shows a completion notice', reducedStable.noticeVisible === true)
+
+  const errors = Array.isArray(observed.errors) ? observed.errors : []
+  check('no console errors or uncaught exceptions', errors.length === 0, errors.slice(0, 3).join(' | '))
+
+  return {
+    ok: checks.every(entry => entry.ok),
+    checks,
+    metrics: {
+      reactVersion: initial.reactVersion ?? null,
+      initialActors: initial.actors ?? null,
+      initialDesks: initial.desks ?? null,
+      initialRosterRows: initial.rosterRows ?? null,
+      finishActors: finishStable.actors ?? null,
+      finishRosterRows: finishStable.rosterRows ?? null,
+      reducedActors: reducedStable.actors ?? null,
+      reducedRosterRows: reducedStable.rosterRows ?? null,
+      errorCount: errors.length,
+    },
+  }
+}
+
+/**
+ * Installed in the page via Page.addScriptToEvaluateOnNewDocument. Must stay
+ * self-contained: it is serialized with Function.prototype.toString().
+ */
+function installPageHarness() {
+  'use strict'
+  const TIMEOUT = Number(window.__WP_SMOKE_TIMEOUT__) > 0 ? Number(window.__WP_SMOKE_TIMEOUT__) : 8000
+  const noop = () => {}
+  const ROOT_ID = 'root'
+  const WORKSPACE_ID = 'workspace-smoke'
+  const CHILD_NAMES = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'india']
+  const CHILD_IDS = CHILD_NAMES.map((_, index) => 'child-' + (index + 1))
+  const TOOLS = ['read', 'read', 'write', 'net', 'work', 'read', 'terminal', 'read', 'write']
+  const WAIT_KINDS = { 'child-2': { kind: 'approval' }, 'child-6': { kind: 'question' } }
+  const BASE_TIME = Date.now() - 60000
+  const sleep = ms => new Promise(resolveWait => setTimeout(resolveWait, ms))
+
+  function source(initial) {
+    let state = initial
+    const listeners = new Set()
+    return {
+      getSnapshot: () => state,
+      subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener) },
+      emit(next) { state = next; for (const listener of [...listeners]) listener() },
+    }
+  }
+
+  function qsa(selector, scope) { return Array.from((scope ?? document).querySelectorAll(selector)) }
+  function q(selector, scope) { return (scope ?? document).querySelector(selector) }
+  function txt(element) { return (element?.textContent ?? '').trim() }
+  function unique(list) { return [...new Set(list)] }
+
+  let React = null
+  let ReactDOM = null
+  let plugin = null
+  let t = key => key
+  let sessions = null
+  let status = null
+  let workspacesList = null
+  let uiWorkspace = null
+  let sidebarRight = null
+  let root = null
+  let reactRoot = null
+  const locales = new Map()
+  const slots = new Map()
+  const tabs = []
+  const shortcutCommands = []
+  const disposers = []
+  const uiWorkspaceCalls = []
+  const baseViews = new Map()
+  let refreshCount = 0
+  let catalog = []
+
+  function makeView(id, index, tool) {
+    return {
+      active: true,
+      turnId: index + 1,
+      since: BASE_TIME - (index + 1) * 2500,
+      tool,
+      parallel: 1,
+      ended: null,
+      endedAt: null,
+      callCount: 1,
+      failedCount: 0,
+      hostTurn: index + 1,
+      step: 1,
+      stepCount: 2,
+      stepSince: BASE_TIME - (index + 1) * 1000,
+    }
+  }
+
+  function buildInitialData() {
+    const rootView = makeView(ROOT_ID, 0, 'terminal')
+    baseViews.set(ROOT_ID, rootView)
+    catalog = CHILD_IDS.map((id, index) => ({ id, mode: 'one-shot', name: CHILD_NAMES[index], createdAt: BASE_TIME + index + 1 }))
+    const byId = {
+      [ROOT_ID]: {
+        id: ROOT_ID, origin: 'user', displayTitle: 'Smoke workspace session', blank: false,
+        updatedAt: BASE_TIME, running: true, projectionValues: { workPets: rootView },
+      },
+    }
+    const projectionsBySession = {
+      [ROOT_ID]: { state: 'ready', values: { workPets: rootView, subagentCatalog: catalog, todos: [] } },
+    }
+    const statusMap = new Map([[ROOT_ID, { running: true, pendingInteraction: null }]])
+    for (let index = 0; index < CHILD_IDS.length; index++) {
+      const id = CHILD_IDS[index]
+      const name = CHILD_NAMES[index]
+      const view = makeView(id, index + 1, TOOLS[index])
+      baseViews.set(id, view)
+      byId[id] = {
+        id, origin: 'subagent', parentId: ROOT_ID, mode: 'one-shot', name, label: name,
+        createdAt: BASE_TIME + index + 2, running: true, projectionValues: { workPets: view },
+      }
+      projectionsBySession[id] = {
+        state: 'ready',
+        values: { workPets: view, todos: index === 0 ? [{ status: 'completed' }, { status: 'in_progress' }] : [] },
+      }
+      statusMap.set(id, { running: true, pendingInteraction: WAIT_KINDS[id] ?? null })
+    }
+    return { byId, projectionsBySession, statusMap }
+  }
+
+  function setup() {
+    React = window.__wpHarness.requireChunk('client.react.js')
+    ReactDOM = window.__wpHarness.requireChunk('client.react-dom-client.js')
+    const entry = window.__wpHarness.getEntry()
+    if (!entry) throw new Error('client.js did not register with window.__ModuleLoader__.load')
+    plugin = entry.factory(name => {
+      if (name === 'react') return React
+      throw new Error('unexpected host require: ' + name)
+    })
+    const initial = buildInitialData()
+    const initialList = { byId: initial.byId, ids: Object.keys(initial.byId), projectionsBySession: initial.projectionsBySession }
+    sessions = { list: source(initialList), refreshProjections() { refreshCount++; return Promise.resolve() } }
+    status = source(initial.statusMap)
+    workspacesList = source({
+      items: [{ workspaceId: WORKSPACE_ID, title: 'Smoke Workspace', sessionIds: [ROOT_ID] }],
+      archivedSessionIds: [], phase: 'ready',
+    })
+    uiWorkspace = {
+      openWorkspace(id) { uiWorkspaceCalls.push({ type: 'openWorkspace', id }); return Promise.resolve() },
+      openSession(id) { uiWorkspaceCalls.push({ type: 'openSession', id }) },
+    }
+    const openTabs = source([])
+    const mounted = source(ROOT_ID)
+    sidebarRight = {
+      openTabs, mounted,
+      registerCloseHandler() { return noop },
+      openTab: noop, focus: noop, close: noop,
+      isExpanded: () => true, toggleExpanded: noop,
+    }
+    const shortcuts = {
+      register(command) {
+        shortcutCommands.push(command)
+        return () => {
+          const at = shortcutCommands.indexOf(command)
+          if (at >= 0) shortcutCommands.splice(at, 1)
+        }
+      },
+    }
+    const locale = {
+      register(ns, dict) { locales.set(ns, dict); return noop },
+      bind(ns) {
+        return (key, params = {}) => {
+          const dict = locales.get(ns) ?? {}
+          const raw = typeof dict.zh?.[key] === 'string' ? dict.zh[key]
+            : (typeof dict.en?.[key] === 'string' ? dict.en[key] : key)
+          return raw.replace(/\{(\w+)\}/g, (_, name) => (params[name] === undefined || params[name] === null ? '' : String(params[name])))
+        }
+      },
+    }
+    const ctx = {
+      sidebarRight,
+      effect(fn) { const off = fn(); if (typeof off === 'function') disposers.push(off); return off },
+      locale,
+      shortcuts,
+      sidebarRightTabs: { register(tab) { tabs.push(tab); return noop } },
+      slots: {
+        inject(name, fn) { return fn() },
+        register(options, component) { slots.set(options.name, { options, component }); return () => slots.delete(options.name) },
+      },
+      sessions,
+      workspaces: { list: workspacesList },
+      uiWorkspace,
+      uiSession: { sessionStatus: status },
+    }
+    plugin.apply(ctx)
+    t = locale.bind('workPets')
+    const slot = slots.get('sidebar.right.pane.tab')
+    if (!slot || typeof slot.component !== 'function') throw new Error('OfficeTab slot was not registered')
+    const injected = typeof slot.options.inject === 'function' ? slot.options.inject(ROOT_ID) : {}
+    root = document.getElementById('root')
+    if (!root) throw new Error('harness root element is missing')
+    reactRoot = ReactDOM.createRoot(root)
+    reactRoot.render(React.createElement(slot.component, {
+      ...injected,
+      t,
+      useTabInfo: () => ({ tab: { id: 'smoke-tab', visible: true } }),
+    }))
+  }
+
+  function actorNameOf(button) {
+    const label = button.getAttribute('aria-label') ?? ''
+    const names = ['主智能体', ...CHILD_NAMES]
+    for (const name of names) {
+      if (label === name || label.startsWith(name + ' —') || label.startsWith(name + ' - ')) return name
+    }
+    return (label.split(' — ')[0] || label).trim()
+  }
+
+  function actorInfo(button) {
+    return {
+      name: actorNameOf(button),
+      ariaLabel: button.getAttribute('aria-label') ?? '',
+      placement: button.getAttribute('data-wp-placement') ?? '',
+      phase: button.getAttribute('data-phase') ?? '',
+      action: button.getAttribute('data-action') ?? '',
+      selected: button.getAttribute('data-selected') === 'true',
+    }
+  }
+
+  function actorButtons() { return qsa('.wp-actor-button') }
+  function actorMap() {
+    const map = {}
+    for (const button of actorButtons()) map[actorNameOf(button)] = actorInfo(button)
+    return map
+  }
+  function findActor(name) { return actorButtons().find(button => actorNameOf(button) === name) ?? null }
+  function rosterRows() { return qsa('.wp-roster-row') }
+  function rosterIds() { return rosterRows().map(row => row.getAttribute('data-wp-roster-id') ?? '') }
+  function dutyCounts() {
+    const bar = q('.wp-duty-bar')
+    const read = kind => {
+      const value = txt(q('.wp-duty-stat[data-kind="' + kind + '"] .wp-duty-stat-value', bar ?? document))
+      return value === '' ? NaN : Number(value)
+    }
+    return {
+      present: Boolean(bar),
+      state: bar?.getAttribute('data-state') ?? '',
+      waiting: read('waiting'),
+      working: read('working'),
+      recent: read('recent'),
+    }
+  }
+  function waitingNoticeElement() {
+    return qsa('section').find(element => element.getAttribute('aria-label') === t('waitingAgents')) ?? null
+  }
+  function placementsOf(map) {
+    const out = {}
+    for (const [name, info] of Object.entries(map)) out[name] = info.placement
+    return out
+  }
+  function phasesOf(map) {
+    const out = {}
+    for (const [name, info] of Object.entries(map)) out[name] = info.phase
+    return out
+  }
+  function sceneSummary() {
+    return {
+      scene: qsa('.wp-office-scene').length,
+      actors: actorButtons().map(button => button.getAttribute('data-phase') + ':' + button.getAttribute('data-wp-placement') + ':' + actorNameOf(button)),
+      desks: qsa('.wp-desk-svg').length,
+      duty: dutyCounts(),
+      rosterRows: rosterRows().length,
+    }
+  }
+
+  async function waitFor(predicate, label, timeout = 3000) {
+    const deadline = Date.now() + timeout
+    let lastError = null
+    while (Date.now() < deadline) {
+      try {
+        const value = predicate()
+        if (value) return value
+      } catch (error) {
+        lastError = error
+      }
+      await sleep(30)
+    }
+    let detail = ''
+    try { detail = ' | state: ' + JSON.stringify(sceneSummary()) } catch { /* ignore */ }
+    throw new Error('timed out waiting for ' + label + (lastError ? ' (' + lastError.message + ')' : '') + detail)
+  }
+
+  function noticeVisibleFor(name) {
+    return qsa('[role="status"]').some(element => txt(element).includes(name) && txt(element).includes(t('endedDone')))
+  }
+
+  function finishAgent(id) {
+    const list = sessions.list.getSnapshot()
+    const previousView = list.projectionsBySession[id]?.values?.workPets ?? baseViews.get(id)
+    if (!previousView) throw new Error('cannot finish unknown agent: ' + id)
+    const endedView = { ...previousView, active: false, ended: 'done', endedAt: Date.now(), parallel: 0 }
+    baseViews.set(id, endedView)
+    const nextStatus = new Map(status.getSnapshot())
+    nextStatus.set(id, { running: false, pendingInteraction: null })
+    status.emit(nextStatus)
+    const nextBy = {
+      ...list.byId,
+      [id]: {
+        ...list.byId[id], running: false,
+        projectionValues: { ...(list.byId[id].projectionValues ?? {}), workPets: endedView },
+      },
+    }
+    const nextProjections = {
+      ...list.projectionsBySession,
+      [id]: {
+        ...list.projectionsBySession[id], state: 'ready',
+        values: { ...(list.projectionsBySession[id].values ?? {}), workPets: endedView },
+      },
+    }
+    sessions.list.emit({ ...list, byId: nextBy, projectionsBySession: nextProjections })
+  }
+
+  async function init() {
+    setup()
+    await waitFor(
+      () => qsa('.wp-office-scene').length === 1 && actorButtons().length === 9 && rosterRows().length === 10,
+      'initial office render with 9 actors and 10 roster rows',
+      TIMEOUT,
+    )
+    await waitFor(
+      () => qsa('.wp-backdrop-svg').length === 1 && qsa('.wp-desk-svg').length === 6,
+      'backdrop and six desks to render',
+      TIMEOUT,
+    )
+    await waitFor(
+      () => Boolean(q('.wp-duty-bar')) && actorButtons().every(button => button.getAttribute('data-phase') === 'present'),
+      'initial actors to be present with duty bar visible',
+      TIMEOUT,
+    )
+    await sleep(80)
+    const map = actorMap()
+    const command = shortcutCommands[0] ?? null
+    const duty = dutyCounts()
+    return {
+      reactVersion: React.version,
+      reactDomVersion: ReactDOM.version,
+      pluginInject: plugin.inject,
+      slots: [...slots.keys()],
+      tabs: tabs.map(tab => tab.id),
+      shortcutCount: shortcutCommands.length,
+      shortcutCommandId: command?.id ?? null,
+      shortcutLabel: typeof command?.label === 'function' ? command.label() : null,
+      reducedAtStart: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      startButton: Boolean(q('.wp-start-button')),
+      workspaceTitleVisible: root.innerText.includes('Smoke Workspace'),
+      scene: qsa('.wp-office-scene').length,
+      backdrop: qsa('.wp-backdrop-svg').length,
+      actors: actorButtons().length,
+      desks: qsa('.wp-desk-svg').length,
+      duty,
+      rosterRows: rosterRows().length,
+      rosterIds: rosterIds(),
+      overflowRow: rosterIds().includes('child-9'),
+      actorNames: Object.keys(map),
+      actorPlacements: placementsOf(map),
+      waitingNotice: Boolean(waitingNoticeElement()),
+      waitingNoticeText: (waitingNoticeElement()?.innerText ?? '').slice(0, 200),
+      stageHostHeight: q('.wp-stage-host')?.style.height ?? '',
+      styles: qsa('style').length,
+      refreshCount,
+    }
+  }
+
+  async function openDetail() {
+    const button = findActor('alpha')
+    if (!button) throw new Error('actor alpha is not on stage before opening the detail card')
+    button.click()
+    await waitFor(() => Boolean(q('.wp-detail-card')), 'detail card after clicking alpha', 2500)
+    await waitFor(() => {
+      const card = q('.wp-detail-card')
+      return Boolean(card && (document.activeElement === card || card.contains(document.activeElement)))
+    }, 'detail card to take focus', 1500)
+    await sleep(60)
+    const card = q('.wp-detail-card')
+    const active = document.activeElement
+    return {
+      opened: Boolean(card),
+      id: card?.id ?? '',
+      role: card?.getAttribute('role') ?? '',
+      name: 'alpha',
+      cardText: (card?.innerText ?? '').slice(0, 300),
+      triggerAriaLabel: button.getAttribute('aria-label') ?? '',
+      activeElementIsCard: Boolean(card && (active === card || card.contains(active))),
+      activeElementClass: typeof active?.className === 'string' ? active.className : '',
+    }
+  }
+
+  async function closeDetail() {
+    const trigger = findActor('alpha')
+    const active = document.activeElement ?? q('.wp-detail-card') ?? document.body
+    active.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))
+    await waitFor(() => !q('.wp-detail-card'), 'detail card to close on Escape', 2500)
+    await sleep(80)
+    const current = document.activeElement
+    return {
+      closed: !q('.wp-detail-card'),
+      focusRestored: Boolean(trigger && current === trigger),
+      activeElementClass: typeof current?.className === 'string' ? current.className : '',
+      activeElementAriaLabel: current?.getAttribute?.('aria-label') ?? '',
+    }
+  }
+
+  function setInputValue(input, value) {
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set
+    if (setter) setter.call(input, value)
+    else input.value = value
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+
+  async function roster() {
+    const input = q('.wp-roster-input')
+    if (!input) throw new Error('roster search input was not found')
+    const initialRows = rosterRows().length
+    setInputValue(input, 'charlie')
+    await waitFor(() => rosterRows().length === 1, 'roster search to narrow to charlie', 2500)
+    const queryRows = rosterRows().map(row => ({ id: row.getAttribute('data-wp-roster-id') ?? '', text: txt(row) }))
+    const clear = q('.wp-roster-clear')
+    if (clear) clear.click()
+    else setInputValue(input, '')
+    await waitFor(() => rosterRows().length === initialRows, 'roster search clear to restore all rows', 2500)
+    const clearedRows = rosterRows().length
+
+    const clickFilter = value => {
+      const button = q('.wp-roster-filter[data-wp-roster-filter="' + value + '"]')
+      if (!button) throw new Error('roster filter button not found: ' + value)
+      button.click()
+    }
+    clickFilter('waiting')
+    await waitFor(() => rosterRows().length === 2, 'roster waiting filter to show two rows', 2500)
+    const waitingRows = rosterRows().length
+    const waitingTonesOk = rosterRows().every(row => row.getAttribute('data-tone') === 'wait')
+    clickFilter('working')
+    await waitFor(() => rosterRows().length === 8, 'roster working filter to show eight rows', 2500)
+    const workingRows = rosterRows().length
+    const workingTonesOk = rosterRows().every(row => row.getAttribute('data-tone') === 'run')
+    clickFilter('all')
+    await waitFor(() => rosterRows().length === initialRows, 'roster all filter to restore all rows', 2500)
+    const allRows = rosterRows().length
+    const filterCounts = {}
+    for (const value of ['all', 'waiting', 'working']) {
+      const button = q('.wp-roster-filter[data-wp-roster-filter="' + value + '"]')
+      filterCounts[value] = txt(button?.querySelector('.wp-roster-filter-count'))
+    }
+
+    let shortcutResolveStatus = null
+    let shortcutFocusOk = false
+    const command = shortcutCommands[0]
+    if (command && typeof command.resolve === 'function') {
+      const resolution = command.resolve({ modal: null })
+      shortcutResolveStatus = resolution?.status ?? null
+      if (resolution?.status === 'handled' && typeof resolution.run === 'function') {
+        resolution.run()
+        await sleep(80)
+        shortcutFocusOk = document.activeElement === q('.wp-roster-input')
+      }
+    }
+
+    let slashFocusOk = false
+    const title = q('.wp-roster-title')
+    const search = q('.wp-roster-input')
+    if (title && search) {
+      search.blur()
+      title.focus()
+      title.dispatchEvent(new KeyboardEvent('keydown', { key: '/', code: 'Slash', bubbles: true, cancelable: true }))
+      await sleep(80)
+      slashFocusOk = document.activeElement === search
+      search.blur()
+    }
+    return {
+      initialRows,
+      queryRows: queryRows.length,
+      queryText: queryRows[0]?.text ?? '',
+      clearedRows,
+      waitingRows,
+      waitingTonesOk,
+      workingRows,
+      workingTonesOk,
+      allRows,
+      filterCounts,
+      shortcutResolveStatus,
+      shortcutFocusOk,
+      slashFocusOk,
+    }
+  }
+
+  async function openHelp() {
+    const trigger = q('.wp-shortcut-trigger')
+    if (!trigger) throw new Error('shortcut help trigger button was not found')
+    trigger.click()
+    await waitFor(() => Boolean(q('#wp-shortcut-help')), 'shortcut help panel to open', 2500)
+    await waitFor(() => {
+      const panel = q('#wp-shortcut-help')
+      return Boolean(panel && (document.activeElement === panel || panel.contains(document.activeElement)))
+    }, 'shortcut help panel to take focus', 1500)
+    await sleep(60)
+    const panel = q('#wp-shortcut-help')
+    return {
+      triggerPresent: Boolean(q('.wp-shortcut-trigger')),
+      panelOpen: Boolean(panel),
+      panelId: panel?.id ?? '',
+      rows: qsa('#wp-shortcut-help [data-wp-shortcut-row]').length,
+      globalRow: Boolean(q('#wp-shortcut-help [data-wp-shortcut-row="global"]')),
+      note: Boolean(q('#wp-shortcut-help .wp-shortcut-note')),
+      focusInPanel: Boolean(panel && (document.activeElement === panel || panel.contains(document.activeElement))),
+      ariaExpanded: q('.wp-shortcut-trigger')?.getAttribute('aria-expanded') ?? '',
+      title: txt(q('#wp-shortcut-help .wp-shortcut-help-title')),
+    }
+  }
+
+  async function closeHelp() {
+    const trigger = q('.wp-shortcut-trigger')
+    const active = document.activeElement ?? q('#wp-shortcut-help') ?? document.body
+    active.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))
+    await waitFor(() => !q('#wp-shortcut-help'), 'help panel to close on Escape', 2500)
+    await sleep(80)
+    const focusRestored = Boolean(trigger && document.activeElement === trigger)
+
+    let questionOpened = false
+    if (trigger) {
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: '?', code: 'Slash', shiftKey: true, bubbles: true, cancelable: true }))
+      try {
+        await waitFor(() => Boolean(q('#wp-shortcut-help')), 'help panel to open with the ? key', 1500)
+        questionOpened = true
+      } catch {
+        questionOpened = false
+      }
+    }
+    let questionClosed = !q('#wp-shortcut-help')
+    let questionFocusRestored = false
+    if (questionOpened) {
+      await sleep(60)
+      const panel = q('#wp-shortcut-help')
+      const current = document.activeElement ?? panel ?? document.body
+      current.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))
+      await waitFor(() => !q('#wp-shortcut-help'), 'help panel (?) to close on Escape', 2500)
+      await sleep(80)
+      questionClosed = !q('#wp-shortcut-help')
+      questionFocusRestored = Boolean(trigger && document.activeElement === trigger)
+    }
+    return { closed: !q('#wp-shortcut-help'), focusRestored, questionOpened, questionClosed, questionFocusRestored }
+  }
+
+  async function finish() {
+    const before = actorMap()
+    if (!before.alpha || before.alpha.placement !== 'seat') throw new Error('expected alpha seated before finish; got ' + JSON.stringify(before.alpha ?? null))
+    if (before.foxtrot?.placement !== 'standby' || before.india) throw new Error('expected foxtrot on standby and india in overflow before finish')
+    const observedPhases = []
+    const foxtrotPhases = []
+    const startedAt = Date.now()
+    let stable = null
+    finishAgent('child-1')
+    await waitFor(() => {
+      const map = actorMap()
+      const alpha = map.alpha
+      if (alpha?.phase) observedPhases.push(alpha.phase)
+      const foxtrot = map.foxtrot
+      if (foxtrot?.phase) foxtrotPhases.push(foxtrot.phase)
+      const buttons = actorButtons()
+      const allPresent = buttons.length === 9 && buttons.every(button => button.getAttribute('data-phase') === 'present')
+      const notice = noticeVisibleFor('alpha')
+      const ok = !alpha
+        && foxtrot?.placement === 'seat'
+        && map.india?.placement === 'standby'
+        && allPresent
+        && rosterRows().length === 9
+        && !rosterIds().includes('child-1')
+        && notice
+      if (ok) {
+        stable = {
+          actors: buttons.length,
+          desks: qsa('.wp-desk-svg').length,
+          rosterRows: rosterRows().length,
+          rosterIds: rosterIds(),
+          placements: placementsOf(map),
+          phases: phasesOf(map),
+          allPresent,
+          duty: dutyCounts(),
+          noticeVisible: notice,
+          waitingNotice: Boolean(waitingNoticeElement()),
+        }
+      }
+      return ok
+    }, 'finish → cheer/leave → promotion/standby backfill to settle', Math.max(TIMEOUT, 8000))
+    return {
+      before: {
+        alpha: before.alpha?.placement ?? null,
+        foxtrot: before.foxtrot?.placement ?? null,
+        india: before.india?.placement ?? null,
+      },
+      observedPhases: unique(observedPhases),
+      foxtrotPhases: unique(foxtrotPhases),
+      stable,
+      waitMs: Date.now() - startedAt,
+    }
+  }
+
+  async function reduced() {
+    await waitFor(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, 'prefers-reduced-motion media emulation', 2500)
+    await waitFor(
+      () => actorButtons().length > 0 && actorButtons().every(button => button.getAttribute('data-phase') === 'present'),
+      'actors to settle to present under reduced motion',
+      3000,
+    )
+    await sleep(80)
+    const beforeNonPresent = actorButtons().filter(button => button.getAttribute('data-phase') !== 'present').length
+    const charliePhases = []
+    const startedAt = Date.now()
+    let stable = null
+    finishAgent('child-3')
+    await sleep(20)
+    await waitFor(() => {
+      const map = actorMap()
+      const charlie = map.charlie
+      if (charlie?.phase) charliePhases.push(charlie.phase)
+      const buttons = actorButtons()
+      const allPresent = buttons.length === 8 && buttons.every(button => button.getAttribute('data-phase') === 'present')
+      const notice = noticeVisibleFor('charlie')
+      const ok = !charlie
+        && allPresent
+        && rosterRows().length === 8
+        && !rosterIds().includes('child-3')
+        && notice
+      if (ok) {
+        stable = {
+          actors: buttons.length,
+          desks: qsa('.wp-desk-svg').length,
+          rosterRows: rosterRows().length,
+          rosterIds: rosterIds(),
+          placements: placementsOf(map),
+          phases: phasesOf(map),
+          allPresent,
+          duty: dutyCounts(),
+          noticeVisible: notice,
+          waitingNotice: Boolean(waitingNoticeElement()),
+        }
+      }
+      return ok
+    }, 'reduced-motion finish to settle with immediate removal/promotion', Math.max(TIMEOUT, 5000))
+    return {
+      mediaMatches: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      beforeNonPresent,
+      beforePhases: actorButtons().map(button => button.getAttribute('data-phase') ?? ''),
+      charliePhases: unique(charliePhases),
+      stable,
+      waitMs: Date.now() - startedAt,
+    }
+  }
+
+  window.__wpSmoke = { init, openDetail, closeDetail, roster, openHelp, closeHelp, finish, reduced }
+}
+
+function makeShimSource(timeoutMs) {
+  return `(() => {
+  'use strict';
+  window.__WP_SMOKE_TIMEOUT__ = ${Math.max(1000, Math.floor(timeoutMs))};
+  window.__wpErrors = [];
+  window.addEventListener('error', event => window.__wpErrors.push(String((event.error && event.error.stack) || event.message || 'window error')));
+  window.addEventListener('unhandledrejection', event => window.__wpErrors.push('unhandledrejection: ' + String((event.reason && event.reason.stack) || event.reason)));
+  const originalError = console.error.bind(console);
+  console.error = (...args) => {
+    try { window.__wpErrors.push('console.error: ' + args.map(arg => (typeof arg === 'string' ? arg : (arg && arg.stack) || String(arg))).join(' ')); } catch {}
+    originalError(...args);
+  };
+  const chunks = new Map();
+  let entry = null;
+  window.__ModuleLoader__ = {
+    load(mod) {
+      if (!mod) return;
+      if (mod.chunk) chunks.set(mod.chunk, mod);
+      else entry = mod;
+    },
+  };
+  const cache = new Map();
+  function requireChunk(name) {
+    const key = String(name).replace(/^\\.\\//, '');
+    if (cache.has(key)) return cache.get(key);
+    const mod = chunks.get(key);
+    if (!mod) throw new Error('local-browser-regression: missing host chunk ' + name + '; loaded: ' + [...chunks.keys()].join(', '));
+    const exports = mod.factory(dep => requireChunk(dep));
+    cache.set(key, exports);
+    return exports;
+  }
+  window.__wpHarness = { requireChunk, getEntry: () => entry };
+})();`
+}
+
+class SkipError extends Error {}
+
+function writeResult(result, options) {
+  if (options.json) {
+    process.stdout.write(JSON.stringify(result) + '\n')
+    return
+  }
+  if (result.status === 'skip') {
+    process.stdout.write('SKIP local browser regression: ' + result.reason + '\n')
+    return
+  }
+  if (result.status === 'pass') {
+    const metrics = result.metrics ?? {}
+    process.stdout.write(
+      `PASS local browser regression (${result.checks.length} checks, ${result.durationMs} ms; React ${metrics.reactVersion}; `
+      + `initial ${metrics.initialActors} actors/${metrics.initialDesks} desks/${metrics.initialRosterRows} roster rows; `
+      + `after finish ${metrics.finishActors} actors/${metrics.finishRosterRows} rows; reduced ${metrics.reducedActors} actors/${metrics.reducedRosterRows} rows)\n`,
+    )
+    if (result.screenshotDir) process.stdout.write('screenshots: ' + result.screenshotDir + '\n')
+    if (result.warnings?.length) for (const warning of result.warnings) process.stderr.write('WARN: ' + warning + '\n')
+    return
+  }
+  process.stderr.write('FAIL local browser regression: ' + (result.error ?? 'assertions failed') + '\n')
+  for (const check of result.checks ?? []) {
+    if (!check.ok) process.stderr.write('  FAIL ' + check.name + (check.detail ? ' — ' + check.detail : '') + '\n')
+  }
+  if (result.screenshotDir) process.stderr.write('screenshots: ' + result.screenshotDir + '\n')
+}
+
+function log(options, message) {
+  if (!options.json && !options.quiet) process.stdout.write(message + '\n')
+}
+
+/**
+ * Launch the browser and run the whole scenario. Throws SkipError for an
+ * unavailable/unusable environment, other errors for real smoke failures.
+ */
+async function runSmoke({ browser, asarPath, options, root = ROOT }) {
+  const startedAt = Date.now()
+  const logStep = (label, detail = '') => log(options, '  ' + label + (detail ? ' ' + detail : ''))
+  let asar
+  try {
+    asar = readAsarIndex(asarPath)
+  } catch (error) {
+    throw new SkipError('cannot read DSH app.asar: ' + error.message)
+  }
+  const react = findReactChunks(asar.entries)
+  if (!react) {
+    const problem = bestEffortChunkProblem(asar.entries)
+    asar.close()
+    throw new SkipError(problem)
+  }
+  let chunks
+  try {
+    chunks = REACT_CHUNK_FILES.map(name => ({ name, source: asar.read(react.chunks[name]) }))
+  } catch (error) {
+    throw new SkipError('cannot read host React chunks: ' + error.message)
+  } finally {
+    asar.close()
+  }
+  const clientPath = join(root, 'client.js')
+  if (!existsSync(clientPath)) throw new Error('client.js not found at ' + clientPath)
+  const clientSource = readFileSync(clientPath, 'utf8')
+  if (typeof WebSocket !== 'function' || typeof fetch !== 'function') {
+    throw new SkipError(`Node ${process.version} needs global WebSocket and fetch (Node >= 22)`)
+  }
+
+  const profile = mkdtempSync(join(tmpdir(), 'wp-browser-smoke-profile-'))
+  const screenshotDir = options.screenshots ? mkdtempSync(join(tmpdir(), 'wp-browser-regression-')) : null
+  const screenshots = []
+  const warnings = []
+  let child = null
+  let ws = null
+  let stderrTail = ''
+  let spawnError = null
+  const cdpErrors = []
+
+  try {
+    logStep('browser', `(${browser.source})`)
+    logStep('asar', `(${asarPath}; React chunks: ${react.libDir})`)
+    child = spawn(browser.path, [
+      '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+      '--disable-extensions', '--disable-background-networking', '--mute-audio', '--hide-scrollbars',
+      '--window-size=1200,1500', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank',
+    ], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true })
+    let exitedEarly = false
+    child.on('error', error => { spawnError = error })
+    child.stderr?.on('data', chunk => { stderrTail = (stderrTail + String(chunk)).slice(-800) })
+    child.on('exit', () => { exitedEarly = true })
+
+    const portFile = join(profile, 'DevToolsActivePort')
+    let port = 0
+    const startupDeadline = Date.now() + Math.max(8000, Math.min(options.timeoutMs, 15000))
+    while (Date.now() < startupDeadline) {
+      if (spawnError) throw new SkipError('browser failed to start: ' + spawnError.message)
+      if (exitedEarly) throw new SkipError('browser exited before opening DevTools' + (stderrTail.trim() ? ': ' + stderrTail.trim().replace(/\s+/g, ' ').slice(-300) : ''))
+      if (existsSync(portFile)) {
+        const parsed = Number(readFileSync(portFile, 'utf8').trim().split(/\r?\n/)[0])
+        if (parsed > 0) { port = parsed; break }
+      }
+      await new Promise(resolveWait => setTimeout(resolveWait, 100))
+    }
+    if (!port) throw new SkipError('browser did not expose a DevTools port within the startup window')
+    let targets
+    try {
+      targets = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json()
+    } catch (error) {
+      throw new SkipError('cannot query browser DevTools targets: ' + error.message)
+    }
+    const page = targets.find(target => target.type === 'page')
+    if (!page?.webSocketDebuggerUrl) throw new SkipError('browser exposed no page target for CDP')
+    ws = new WebSocket(page.webSocketDebuggerUrl)
+    await new Promise((resolveOpen, rejectOpen) => {
+      ws.onopen = resolveOpen
+      ws.onerror = () => rejectOpen(new Error('WebSocket connection failed'))
+    })
+    let sequence = 0
+    const pending = new Map()
+    ws.onmessage = event => {
+      const message = JSON.parse(event.data)
+      if (message.id && pending.has(message.id)) {
+        const { resolveSend, rejectSend } = pending.get(message.id)
+        pending.delete(message.id)
+        if (message.error) rejectSend(new Error(message.error.message ?? JSON.stringify(message.error)))
+        else resolveSend(message.result)
+        return
+      }
+      if (message.method === 'Runtime.exceptionThrown') {
+        const details = message.params?.exceptionDetails ?? {}
+        cdpErrors.push(String(details.exception?.description || details.text || 'Runtime.exceptionThrown').slice(0, 600))
+      } else if (message.method === 'Runtime.consoleAPICalled' && message.params?.type === 'error') {
+        const text = (message.params.args ?? []).map(arg => arg.value ?? arg.description ?? arg.type ?? '').join(' ')
+        cdpErrors.push(('console.error: ' + text).slice(0, 600))
+      }
+    }
+    const send = (method, params = {}) => new Promise((resolveSend, rejectSend) => {
+      const id = ++sequence
+      pending.set(id, { resolveSend, rejectSend })
+      ws.send(JSON.stringify({ id, method, params }))
+    })
+    const evaluate = async expression => {
+      const response = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+      if (response.exceptionDetails) {
+        const details = response.exceptionDetails
+        throw new Error(details.exception?.description || details.text || 'page evaluation failed')
+      }
+      return response.result?.value
+    }
+    await send('Runtime.enable')
+    await send('Page.enable')
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] }).catch(() => {})
+    const scripts = [
+      makeShimSource(options.timeoutMs),
+      ...chunks.map(chunk => chunk.source),
+      clientSource,
+      '(' + installPageHarness.toString() + ')();',
+    ]
+    for (const source of scripts) await send('Page.addScriptToEvaluateOnNewDocument', { source })
+    const html = '<!doctype html><html><head><meta charset="utf-8"><title>work-pets local smoke</title></head>'
+      + '<body style="margin:0"><div id="root" style="width:1000px;min-height:1400px"></div></body></html>'
+    await send('Page.navigate', { url: 'data:text/html;charset=utf-8,' + encodeURIComponent(html) })
+    let ready = false
+    for (let attempt = 0; attempt < 80; attempt++) {
+      try {
+        ready = await evaluate("document.readyState === 'complete' && typeof window.__wpSmoke === 'object' && Boolean(window.__wpSmoke.init)")
+      } catch { /* navigation in flight */ }
+      if (ready) break
+      await new Promise(resolveWait => setTimeout(resolveWait, 100))
+    }
+    if (!ready) {
+      if (cdpErrors.length > 0) throw new Error('page scripts failed before the harness was ready: ' + cdpErrors.slice(0, 2).join(' | '))
+      let diagnostics = ''
+      try {
+        diagnostics = await evaluate("JSON.stringify({ ready: document.readyState, hasHarness: typeof window.__wpHarness, hasSmoke: typeof window.__wpSmoke, errors: window.__wpErrors || [] })")
+      } catch { /* ignore */ }
+      throw new SkipError('headless page did not become ready' + (diagnostics ? ': ' + diagnostics.slice(0, 400) : ''))
+    }
+    const observed = {}
+    const capture = async name => {
+      if (!options.screenshots || !screenshotDir) return
+      try {
+        const shot = await send('Page.captureScreenshot', { format: 'png', fromSurface: true })
+        const file = join(screenshotDir, name)
+        writeFileSync(file, Buffer.from(shot.data, 'base64'))
+        screenshots.push(file)
+        logStep('screenshot', file)
+      } catch (error) {
+        warnings.push('screenshot ' + name + ' failed: ' + error.message)
+      }
+    }
+    const steps = [
+      { step: 'init', key: 'initial', screenshot: '01-initial.png' },
+      { step: 'openDetail', key: 'detail', screenshot: '02-detail.png' },
+      { step: 'closeDetail', key: 'closeDetail' },
+      { step: 'roster', key: 'roster' },
+      { step: 'openHelp', key: 'helpOpen', screenshot: '03-help.png' },
+      { step: 'closeHelp', key: 'helpClose' },
+      { step: 'finish', key: 'finish', screenshot: '04-after-finish.png' },
+    ]
+    let currentStep = 'startup'
+    try {
+      for (const item of steps) {
+        currentStep = item.step
+        logStep('step', item.step)
+        observed[item.key] = await evaluate(`window.__wpSmoke.${item.step}()`)
+        if (item.screenshot) await capture(item.screenshot)
+      }
+      currentStep = 'reduced'
+      logStep('step', 'Emulation.setEmulatedMedia → prefers-reduced-motion: reduce')
+      await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+      observed.reduced = await evaluate('window.__wpSmoke.reduced()')
+      await capture('05-reduced.png')
+    } catch (error) {
+      await capture('failure-' + currentStep + '.png')
+      throw new Error(currentStep + ': ' + error.message)
+    }
+    let pageErrors = []
+    try {
+      const raw = await evaluate("JSON.stringify({ errors: window.__wpErrors || [] })")
+      pageErrors = JSON.parse(raw).errors ?? []
+    } catch { /* page may already be closed */ }
+    observed.errors = [...new Set([...pageErrors, ...cdpErrors])]
+    if (observed.errors.length > 0) {
+      logStep('errors', String(observed.errors.length))
+    }
+    logStep('done', 'elapsed ' + (Date.now() - startedAt) + ' ms')
+    return { observed, meta: { browser: browser.path, reactVersion: observed.initial?.reactVersion ?? null, screenshots, screenshotDir, warnings } }
+  } finally {
+    if (ws && child && child.exitCode === null) {
+      try { ws.send(JSON.stringify({ id: 999999, method: 'Browser.close', params: {} })) } catch { /* ignore */ }
+    }
+    await new Promise(resolveWait => setTimeout(resolveWait, 150))
+    try { ws?.close() } catch { /* ignore */ }
+    await new Promise(resolveWait => setTimeout(resolveWait, 400))
+    if (child && child.exitCode === null) child.kill()
+    await new Promise(resolveWait => setTimeout(resolveWait, 250))
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try { rmSync(profile, { recursive: true, force: true }); break } catch { await new Promise(resolveWait => setTimeout(resolveWait, 250)) }
+    }
+  }
+}
+
+async function main(argv = process.argv.slice(2), env = process.env) {
+  const startedAt = Date.now()
+  let options
+  try {
+    options = parseCliArgs(argv, env)
+  } catch (error) {
+    process.stderr.write('local-browser-regression: ' + error.message + '\nTry --help for usage.\n')
+    return 2
+  }
+  if (options.help) {
+    process.stdout.write(HELP_TEXT)
+    return 0
+  }
+  const skipResult = reason => {
+    const result = { status: 'skip', ok: true, reason, durationMs: Date.now() - startedAt }
+    writeResult(result, options)
+    return options.require ? 2 : 0
+  }
+  const browser = resolveBrowser(env)
+  if (!browser) {
+    const hint = env.WP_BROWSER ? `WP_BROWSER does not exist: ${env.WP_BROWSER}` : 'no Edge/Chrome executable found; set WP_BROWSER'
+    return skipResult(hint)
+  }
+  const asar = resolveAsarPath(env)
+  if (!asar) {
+    const hint = env.WP_DSH_ASAR ? `WP_DSH_ASAR does not exist: ${env.WP_DSH_ASAR}` : 'DSH app.asar not found; set WP_DSH_ASAR'
+    return skipResult(hint)
+  }
+  if (!options.json && !options.quiet) {
+    process.stdout.write(`local browser regression: ${browser.path} + ${asar.path}\n`)
+  }
+  try {
+    const { observed, meta } = await runSmoke({ browser, asarPath: asar.path, options })
+    const summary = summarizeSmoke(observed)
+    const result = {
+      status: summary.ok ? 'pass' : 'fail',
+      ok: summary.ok,
+      durationMs: Date.now() - startedAt,
+      reactVersion: observed.initial?.reactVersion ?? null,
+      checks: summary.checks,
+      metrics: summary.metrics,
+      screenshots: meta.screenshots,
+      screenshotDir: meta.screenshotDir,
+      warnings: meta.warnings,
+    }
+    writeResult(result, options)
+    return summary.ok ? 0 : 1
+  } catch (error) {
+    if (error instanceof SkipError) return skipResult(error.message)
+    const result = { status: 'fail', ok: false, error: error.message, checks: [], durationMs: Date.now() - startedAt }
+    writeResult(result, options)
+    return 1
+  }
+}
+
+const isDirectRun = process.argv[1] && resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()
+if (isDirectRun) {
+  main().then(code => { process.exitCode = code }).catch(error => {
+    process.stderr.write('local-browser-regression: unexpected failure: ' + (error.stack || error) + '\n')
+    process.exitCode = 1
+  })
+}
