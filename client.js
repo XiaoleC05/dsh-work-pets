@@ -34,74 +34,163 @@ window.__ModuleLoader__.load({
       "id": "office",
       "kind": "office",
       "labelKey": "zone_office",
-      "rect": { "x": 0.55, "y": 1.05, "width": 8.15, "depth": 6.15 },
-      "labelAt": { "x": 0.4, "y": 6.95 }
+      "rect": {
+        "x": 0.55,
+        "y": 1.05,
+        "width": 8.15,
+        "depth": 6.15
+      },
+      "labelAt": {
+        "x": 0.4,
+        "y": 6.95
+      }
     },
     {
       "id": "tea",
       "kind": "tea",
       "labelKey": "zone_tea",
-      "rect": { "x": 9.0, "y": 0.8, "width": 2.65, "depth": 2.95 },
-      "labelAt": { "x": 9.15, "y": 3.5 }
+      "rect": {
+        "x": 9,
+        "y": 0.8,
+        "width": 2.65,
+        "depth": 2.95
+      },
+      "labelAt": {
+        "x": 9.15,
+        "y": 3.5
+      }
     },
     {
       "id": "fitness",
       "kind": "fitness",
       "labelKey": "zone_fitness",
-      "rect": { "x": 8.85, "y": 4.35, "width": 2.8, "depth": 4.0 },
-      "labelAt": { "x": 11.15, "y": 4.5 }
+      "rect": {
+        "x": 8.85,
+        "y": 4.35,
+        "width": 2.8,
+        "depth": 4
+      },
+      "labelAt": {
+        "x": 11.15,
+        "y": 4.5
+      }
     },
     {
       "id": "rest",
       "kind": "rest",
       "labelKey": "zone_rest",
-      "rect": { "x": 0.65, "y": 8.15, "width": 3.75, "depth": 1.5 },
-      "labelAt": { "x": 0.82, "y": 9.3 }
+      "rect": {
+        "x": 0.65,
+        "y": 8.15,
+        "width": 3.75,
+        "depth": 1.5
+      },
+      "labelAt": {
+        "x": 0.82,
+        "y": 9.3
+      }
     }
   ],
-  "entrance": { "x": 11.15, "y": 9.35 },
+  "entrance": {
+    "x": 11.15,
+    "y": 9.35
+  },
   "seats": [
     {
       "id": "main",
       "role": "main",
       "species": "capybara",
-      "cell": { "x": 1.9, "y": 2.3 },
-      "desk": { "x": 1.05, "y": 2.66, "width": 1.7, "depth": 0.66, "height": 0.62 }
+      "cell": {
+        "x": 1.9,
+        "y": 2.3
+      },
+      "desk": {
+        "x": 1.05,
+        "y": 2.66,
+        "width": 1.7,
+        "depth": 0.66,
+        "height": 0.62
+      }
     },
     {
       "id": "sub1",
       "role": "sub",
       "species": "owl",
-      "cell": { "x": 4.5, "y": 2.3 },
-      "desk": { "x": 3.65, "y": 2.66, "width": 1.7, "depth": 0.66, "height": 0.62 }
+      "cell": {
+        "x": 4.5,
+        "y": 2.3
+      },
+      "desk": {
+        "x": 3.65,
+        "y": 2.66,
+        "width": 1.7,
+        "depth": 0.66,
+        "height": 0.62
+      }
     },
     {
       "id": "sub2",
       "role": "sub",
       "species": "beaver",
-      "cell": { "x": 7.1, "y": 2.3 },
-      "desk": { "x": 6.25, "y": 2.66, "width": 1.7, "depth": 0.66, "height": 0.62 }
+      "cell": {
+        "x": 7.1,
+        "y": 2.3
+      },
+      "desk": {
+        "x": 6.25,
+        "y": 2.66,
+        "width": 1.7,
+        "depth": 0.66,
+        "height": 0.62
+      }
     },
     {
       "id": "sub3",
       "role": "sub",
       "species": "fox",
-      "cell": { "x": 1.9, "y": 4.65 },
-      "desk": { "x": 1.05, "y": 5.01, "width": 1.7, "depth": 0.66, "height": 0.62 }
+      "cell": {
+        "x": 1.9,
+        "y": 4.65
+      },
+      "desk": {
+        "x": 1.05,
+        "y": 5.01,
+        "width": 1.7,
+        "depth": 0.66,
+        "height": 0.62
+      }
     },
     {
       "id": "sub4",
       "role": "sub",
       "species": "frog",
-      "cell": { "x": 4.5, "y": 4.65 },
-      "desk": { "x": 3.65, "y": 5.01, "width": 1.7, "depth": 0.66, "height": 0.62 }
+      "cell": {
+        "x": 4.5,
+        "y": 4.65
+      },
+      "desk": {
+        "x": 3.65,
+        "y": 5.01,
+        "width": 1.7,
+        "depth": 0.66,
+        "height": 0.62
+      }
     },
     {
       "id": "sub5",
       "role": "sub",
       "species": "duck",
-      "cell": { "x": 7.1, "y": 4.65 },
-      "desk": { "x": 6.25, "y": 5.01, "width": 1.7, "depth": 0.66, "height": 0.62 }
+      "cell": {
+        "x": 7.1,
+        "y": 4.65
+      },
+      "desk": {
+        "x": 6.25,
+        "y": 5.01,
+        "width": 1.7,
+        "depth": 0.66,
+        "height": 0.62
+      }
     }
   ],
   "actors": {
@@ -178,8 +267,7 @@ window.__ModuleLoader__.load({
       "art": null
     }
   }
-}
-;
+};
     var ASSET_IMAGES = {};
     var zh = {"meta":{"title":"动物办公室","description":"2.5D 等距动物办公室：六个工位、茶室、运动区和休息区，由真实智能体状态驱动。从会话标题栏的门图标打开。","detail":"docs/DETAIL.zh.md"},"doorOpen":"打开办公室","doorClose":"关闭办公室","tabTitle":"办公室","tabGuideTitle":"动物办公室","tabGuideDesc":"把你的智能体放进 2.5D 等距办公室，工位、流转和提醒都由真实状态驱动。","zone_office":"办公区","zone_tea":"茶室","zone_fitness":"运动区","zone_rest":"休息区","zone_entrance":"入口","think":"思考中","read":"阅读中","search":"搜索中","write":"写入中","terminal":"终端操作","net":"联网中","work":"忙碌中","wait":"等待处理","cheer":"完成","fail":"出错","idle":"空闲","entering":"入座中","leaving":"离开中","detailTitle":"智能体：{name}","detailAction":"当前：{action}","detailDuration":"本轮已用 {duration}","detailCalls":"{count} 个并行调用","gotoChild":"进入会话","overflow":"还有 {count} 位在忙","empty":"全部工位空闲","mainAgent":"主智能体","detailClose":"关闭","detailDepth":"第 {depth} 层","endedDone":"已完成","endedFailed":"出错","endedCancelled":"已取消","endedBlocked":"被阻止","animal_capybara":"水豚班长","animal_owl":"猫头鹰","animal_beaver":"河狸","animal_fox":"狐狸","animal_frog":"青蛙","animal_duck":"小鸭","preparing":"正在同步任务状态","projectionError":"部分智能体状态暂时不可用。","detailTodos":"待办 {done}/{total}","officeSessions":"项目与会话","projectSessions":"项目工作台","projectLabel":"项目","newSession":"新建会话","openingSession":"正在打开…","newSessionHint":"新会话会在 DSH 对话区打开；输入并发送任务后开始运行。","sessionStartFailed":"未能打开新会话，请重试。","recentSessions":"最近会话","resumeSession":"恢复会话 {name}，状态：{status}","sessionWaiting":"等待你处理","sessionRunning":"运行中","sessionDone":"有未读完成","sessionFailed":"有未读失败","sessionRecent":"最近","noProjectSessions":"此项目还没有可恢复的会话。","noWorkspaces":"先在 DSH 工作区添加项目目录。","loadingWorkspaces":"正在读取项目…","waitingAgents":"智能体等待你处理","attentionAgent":"{name} 正在等待你处理","moreWaiting":"还有 {count} 位智能体等待","openSession":"进入会话","completionNotice":"{name} · {status}","dismiss":"关闭提醒","chooseProject":"请选择项目"};
     var en = {"meta":{"title":"Work pets","description":"A 2.5D isometric animal office with six desks, a tea room, fitness corner, and lounge, driven by real agent states. Open it from the session header.","detail":"docs/DETAIL.md"},"doorOpen":"Open office","doorClose":"Close office","tabTitle":"Office","tabGuideTitle":"Work pets","tabGuideDesc":"See your agents in a 2.5D isometric office driven by real states.","zone_office":"Desks","zone_tea":"Tea room","zone_fitness":"Fitness","zone_rest":"Lounge","zone_entrance":"Entrance","think":"Thinking","read":"Reading","search":"Searching","write":"Writing","terminal":"Terminal","net":"Networking","work":"Working","wait":"Waiting for you","cheer":"Done","fail":"Error","idle":"Idle","entering":"Entering","leaving":"Leaving","detailTitle":"Agent: {name}","detailAction":"Current: {action}","detailDuration":"Turn elapsed {duration}","detailCalls":"{count} parallel calls","gotoChild":"Go to session","overflow":"{count} more agents working","empty":"All desks empty","mainAgent":"Main agent","detailClose":"Close","detailDepth":"Depth {depth}","endedDone":"Done","endedFailed":"Failed","endedCancelled":"Cancelled","endedBlocked":"Blocked","animal_capybara":"Capybara lead","animal_owl":"Owl","animal_beaver":"Beaver","animal_fox":"Fox","animal_frog":"Frog","animal_duck":"Duckling","preparing":"Preparing status","projectionError":"Some agent details are unavailable.","detailTodos":"Tasks {done}/{total}","officeSessions":"Project and sessions","projectSessions":"Project office","projectLabel":"Project","newSession":"New session","openingSession":"Opening…","newSessionHint":"A blank conversation opens in DSH. Enter and send your task there to start the agent.","sessionStartFailed":"Could not open a new session. Try again.","recentSessions":"Recent sessions","resumeSession":"Resume {name}, status: {status}","sessionWaiting":"Waiting for you","sessionRunning":"Running","sessionDone":"Unread completion","sessionFailed":"Unread failure","sessionRecent":"Recent","noProjectSessions":"This project has no saved conversations yet.","noWorkspaces":"Add a project directory in DSH Workspaces first.","loadingWorkspaces":"Loading projects…","waitingAgents":"Agents waiting for you","attentionAgent":"{name} needs your attention","moreWaiting":"{count} more agents waiting","openSession":"Open session","completionNotice":"{name} · {status}","dismiss":"Dismiss","chooseProject":"Choose a project"};

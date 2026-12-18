@@ -10,13 +10,14 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const zh = JSON.parse(readFileSync(join(root, 'locale/zh.json'), 'utf8'))
 const en = JSON.parse(readFileSync(join(root, 'locale/en.json'), 'utf8'))
-const manifestJSON = readFileSync(join(root, 'assets/manifest.json'), 'utf8')
-const manifest = JSON.parse(manifestJSON)
+const manifest = JSON.parse(readFileSync(join(root, 'assets/manifest.json'), 'utf8'))
 const checked = validateManifest(manifest)
 if (!checked.ok) {
   console.error('invalid assets/manifest.json:\n' + checked.errors.map(error => ' - ' + error).join('\n'))
   process.exit(1)
 }
+// Re-serialize so the bundle is byte-identical regardless of the checkout's CRLF/LF settings.
+const manifestJSON = JSON.stringify(manifest, null, 2)
 
 function assetDataUrl(path) {
   const file = join(root, 'assets', ...path.split('/'))
@@ -31,6 +32,7 @@ for (const path of collectAssetRefs(manifest)) images[path] = assetDataUrl(path)
 
 function stripModule(file) {
   return readFileSync(join(root, file), 'utf8')
+    .replace(/\r\n?/g, '\n')
     .replace(/^import\s+[\s\S]*?from\s+['"][^'"]+['"]\s*;?\s*$/gmu, '')
     .replace(/^export\s+(const|function|class)\s/gmu, '$1 ')
     .replace(/^export\s+\{[^}]*\}\s*;?\s*$/gmu, '')
