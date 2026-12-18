@@ -3,6 +3,15 @@ import { projectPoint } from '../shared/iso.js'
 /** 占位角色在逻辑舞台坐标里的基准尺寸；正式帧图按同一锚点等比替换。 */
 export const ACTOR_FOOTPRINT = Object.freeze({ width: 88, height: 112 })
 
+/** 舞台各层 z-index。世界对象的 z-index 由 depthZIndex 计算，必须低于前景与标签。 */
+export const STAGE_Z = Object.freeze({ worldBase: 1, depthScale: 4, foreground: 94, chips: 96 })
+
+/** 深度 → 整型 z-index；接入动态深度时用它给按钮/桌子 svg 赋值。 */
+export function depthZIndex(depth) {
+  const value = Number.isFinite(depth) ? depth : 0
+  return STAGE_Z.worldBase + Math.round(value * STAGE_Z.depthScale)
+}
+
 /** 角色绘制深度：同一工位里桌子在角色前面约 0.68 格。 */
 export function actorDepth(seat) {
   return seat.cell.x + seat.cell.y + 0.02
@@ -17,7 +26,7 @@ export function actorAnchor(seat, projection) {
   return projectPoint({ x: seat.cell.x, y: seat.cell.y, z: 0 }, projection)
 }
 
-/** 入座/离场用屏幕空间位移，不做像素网格取整。 */
+/** 入座/离场用屏幕空间位移，不做像素网格取整。旧版直线位移；新运行时用 navigation.js 的路线。 */
 export function travelPlan(seat, manifest) {
   const projection = manifest.stage.projection
   const anchor = actorAnchor(seat, projection)
@@ -44,27 +53,270 @@ export function actorArtPath(manifest, species, action) {
   return typeof clip === 'string' && clip !== '' ? clip : null
 }
 
+function stageHasBackdrop(manifest) {
+  return typeof manifest.stage?.art?.backdrop === 'string' && manifest.stage.art.backdrop !== ''
+}
+
+function stageStandbyNodes(manifest) {
+  const nodes = manifest.navigation?.nodes
+  return Array.isArray(nodes) ? nodes.filter(node => node?.kind === 'standby') : []
+}
+
+function stageStandbyOf(standby, slotId) {
+  if (!standby || typeof standby !== 'object') return null
+  if (standby instanceof Map) return standby.get(slotId) ?? null
+  return standby[slotId] ?? null
+}
+
+function stageSpeciesLookup(lookup, agentId) {
+  let source = lookup
+  if (source && typeof source === 'object' && !(source instanceof Map)) {
+    if (source.speciesById !== undefined) source = source.speciesById
+    else if (source.personas !== undefined) source = source.personas
+  }
+  let raw
+  if (typeof source === 'function') raw = source(agentId)
+  else if (source instanceof Map) raw = source.get(agentId)
+  else if (source && typeof source === 'object') raw = source[agentId]
+  if (typeof raw === 'string' && raw !== '') return raw
+  if (raw && typeof raw === 'object' && typeof raw.species === 'string' && raw.species !== '') return raw.species
+  return null
+}
+
+function stageSpeciesOf(speciesById, agentId, item, seat) {
+  const mapped = stageSpeciesLookup(speciesById, agentId)
+  if (mapped !== null) return mapped
+  const persona = item?.persona
+  const fromPersona = typeof persona === 'string' ? persona : persona?.species
+  if (typeof fromPersona === 'string' && fromPersona !== '') return fromPersona
+  if (typeof item?.species === 'string' && item.species !== '') return item.species
+  const fromAgent = item?.agent?.persona
+  const fromAgentPersona = typeof fromAgent === 'string' ? fromAgent : fromAgent?.species
+  if (typeof fromAgentPersona === 'string' && fromAgentPersona !== '') return fromAgentPersona
+  return seat?.species ?? null
+}
+
+function stageNormalizePlacement(placement, seatsById, slotsById) {
+  if (!placement || typeof placement !== 'object') return null
+  if (placement.kind === 'seat') {
+    const seatId = typeof placement.seatId === 'string' ? placement.seatId : placement.id
+    const seat = seatsById.get(seatId)
+    if (seat === undefined) return null
+    return { placement: { kind: 'seat', seatId }, seat, slot: null }
+  }
+  if (placement.kind === 'standby') {
+    const spotId = typeof placement.spotId === 'string' ? placement.spotId : placement.id
+    const slot = slotsById.get(spotId)
+    if (slot === undefined) return null
+    return { placement: { kind: 'standby', spotId }, seat: null, slot }
+  }
+  return null
+}
+
+function stageFirstString(...values) {
+  return values.find(value => typeof value === 'string' && value !== '') ?? null
+}
+
+/** Transition records may carry an explicit placement or a seat/slot hint. */
+function stagePlacementHint(item, seatsById, slotsById) {
+  const transition = item?.transition && typeof item.transition === 'object' ? item.transition : null
+  for (const candidate of [item?.placement, transition?.placement, transition?.from, transition?.origin]) {
+    const normalized = stageNormalizePlacement(candidate, seatsById, slotsById)
+    if (normalized !== null) return normalized
+  }
+  const nodeHint = stageFirstString(
+    transition?.nodeId,
+    transition?.fromNodeId,
+    typeof transition?.from === 'string' ? transition.from : null,
+    item?.nodeId,
+  )
+  if (nodeHint !== null && nodeHint.startsWith('desk-') && seatsById.has(nodeHint.slice(5))) {
+    const seatId = nodeHint.slice(5)
+    return { placement: { kind: 'seat', seatId }, seat: seatsById.get(seatId), slot: null }
+  }
+  if (nodeHint !== null && slotsById.has(nodeHint)) {
+    return { placement: { kind: 'standby', spotId: nodeHint }, seat: null, slot: slotsById.get(nodeHint) }
+  }
+  const seatHint = stageFirstString(
+    transition?.seatId,
+    transition?.seat,
+    item?.seatId,
+    item?.seat,
+    typeof item?.seat?.id === 'string' ? item.seat.id : null,
+    typeof transition?.seat?.id === 'string' ? transition.seat.id : null,
+  )
+  if (seatHint !== null && seatsById.has(seatHint)) {
+    return { placement: { kind: 'seat', seatId: seatHint }, seat: seatsById.get(seatHint), slot: null }
+  }
+  const slotHint = stageFirstString(
+    transition?.spotId,
+    transition?.slotId,
+    transition?.standby,
+    item?.spotId,
+    item?.slotId,
+    item?.standbyId,
+  )
+  if (slotHint !== null && slotsById.has(slotHint)) {
+    return { placement: { kind: 'standby', spotId: slotHint }, seat: null, slot: slotsById.get(slotHint) }
+  }
+  return null
+}
+
+function stageItemOf(items, id) {
+  if (items instanceof Map) return items.get(id) ?? null
+  return items?.[id] ?? null
+}
+
+function stageItemsEntries(items) {
+  if (items instanceof Map) return items.entries()
+  if (items && typeof items === 'object') return Object.entries(items)
+  return []
+}
+
+function stageSortObjects(objects) {
+  objects.sort((left, right) => {
+    if (left.depth !== right.depth) return left.depth - right.depth
+    if (left.order !== right.order) return left.order - right.order
+    return left.key < right.key ? -1 : left.key > right.key ? 1 : 0
+  })
+  return objects
+}
+
 /**
- * 画家算法：静态桌子与活动角色统一按世界深度升序排列。
- * 有整幅背景美术时，桌面已经画进背景，不再生成占位桌子。
+ * 旧调用兼容：buildStageObjects(manifest, seatMap, items)。
+ * seatMap 是 { main, sub1..sub5 }，items 是 id→actor item 的 Map。
+ * 新运行时请传 plan：buildStageObjects(manifest, plan, items, speciesById)。
  */
-export function buildStageObjects(manifest, seatMap, items) {
-  const hasBackdrop = typeof manifest.stage.art?.backdrop === 'string' && manifest.stage.art.backdrop !== ''
+function stageBuildLegacyObjects(manifest, seatMap, items) {
+  const hasBackdrop = stageHasBackdrop(manifest)
   const objects = []
   let order = 0
   for (const seat of manifest.seats) {
     if (!hasBackdrop) {
-      objects.push({ kind: 'desk', key: 'desk:' + seat.id, seat, depth: deskDepth(seat), order: order++ })
+      const depth = deskDepth(seat)
+      objects.push({
+        kind: 'desk', key: 'desk:' + seat.id, seat, depth, zIndex: depthZIndex(depth), order: order++,
+      })
     }
     const id = seatMap instanceof Map ? seatMap.get(seat.id) : seatMap?.[seat.id]
-    const item = id ? items.get(id) : null
+    const item = id ? stageItemOf(items, id) : null
     if (item) {
+      const agentId = item.agent?.id ?? id
+      const anchor = actorAnchor(seat, manifest.stage.projection)
+      const depth = actorDepth(seat)
       objects.push({
-        kind: 'actor', key: 'actor:' + item.agent.id, seat, item,
-        depth: actorDepth(seat), order: order++,
+        kind: 'actor',
+        key: 'actor:' + agentId,
+        agentId,
+        item,
+        seat,
+        species: stageSpeciesOf(undefined, agentId, item, seat),
+        placement: { kind: 'seat', seatId: seat.id },
+        slotId: null,
+        nodeId: 'desk-' + seat.id,
+        anchor,
+        point: { x: anchor.x, y: anchor.y },
+        depth,
+        zIndex: depthZIndex(depth),
+        order: order++,
       })
     }
   }
-  objects.sort((a, b) => a.depth - b.depth || a.order - b.order)
-  return objects
+  return stageSortObjects(objects)
+}
+
+/**
+ * 新 API：buildStageObjects(manifest, plan, items, speciesById)
+ * - plan: { seats: { main, sub1..sub5 }, standby: { standby-1..3 } }（也接受 Map standby）
+ * - items: id→actor item 的 Map，包含 busy 与 transition；离开的 transition 可用
+ *   item.placement / item.transition.placement 或 transition.seat / slotId 指定仍要显示的锚点。
+ * - speciesById: agentId→species 的 Map/普通对象/函数，实体可为 species 或 {species}；
+ *   未提供时读取 item.persona / item.species，最后回退工位主题（仅工位）。
+ * 返回按 depth 升序稳定排列的 desk/actor objects；actor 的 key 始终按 agentId 生成，
+ * 不随工位/候场位变化，供 React 保留焦点与动画节点。
+ */
+function stageBuildPlanObjects(manifest, plan, items, speciesById) {
+  const projection = manifest.stage.projection
+  const hasBackdrop = stageHasBackdrop(manifest)
+  const seatsById = new Map(manifest.seats.map(seat => [seat.id, seat]))
+  const slots = stageStandbyNodes(manifest)
+  const slotsById = new Map(slots.map(slot => [slot.id, slot]))
+  const planSeats = plan.seats && typeof plan.seats === 'object' ? plan.seats : {}
+  const planStandby = plan.standby ?? plan.slots ?? {}
+  const objects = []
+  let order = 0
+  const rendered = new Set()
+
+  const pushActor = (placedId, normalized, providedItem) => {
+    if (typeof placedId !== 'string' || placedId === '' || rendered.has(placedId)) return
+    const item = providedItem ?? stageItemOf(items, placedId)
+    if (!item) return
+    const agentId = typeof item.agent?.id === 'string' && item.agent.id !== '' ? item.agent.id : placedId
+    if (rendered.has(agentId)) return
+    rendered.add(placedId)
+    rendered.add(agentId)
+    const { placement, seat, slot } = normalized
+    const anchor = slot !== null
+      ? projectPoint({ x: slot.x, y: slot.y, z: 0 }, projection)
+      : actorAnchor(seat, projection)
+    const depth = anchor.depth + 0.02
+    objects.push({
+      kind: 'actor',
+      key: 'actor:' + agentId,
+      agentId,
+      item,
+      species: stageSpeciesOf(speciesById, agentId, item, seat),
+      placement,
+      seat: seat ?? null,
+      slotId: slot?.id ?? null,
+      nodeId: placement.kind === 'seat' ? 'desk-' + placement.seatId : placement.spotId,
+      anchor,
+      point: { x: anchor.x, y: anchor.y },
+      depth,
+      zIndex: depthZIndex(depth),
+      order: order++,
+    })
+  }
+
+  for (const seat of manifest.seats) {
+    if (!hasBackdrop) {
+      const depth = deskDepth(seat)
+      objects.push({
+        kind: 'desk', key: 'desk:' + seat.id, seat, depth, zIndex: depthZIndex(depth), order: order++,
+      })
+    }
+    const id = planSeats[seat.id] ?? (seat.role === 'main' ? plan.main ?? null : null)
+    if (typeof id === 'string' && id !== '') {
+      pushActor(id, { placement: { kind: 'seat', seatId: seat.id }, seat, slot: null })
+    }
+  }
+  for (const slot of slots) {
+    const id = stageStandbyOf(planStandby, slot.id)
+    if (typeof id === 'string' && id !== '') {
+      pushActor(id, { placement: { kind: 'standby', spotId: slot.id }, seat: null, slot })
+    }
+  }
+
+  // Leaving/transition records not in the new plan still render when they name an anchor.
+  for (const [entryId, item] of stageItemsEntries(items)) {
+    const agentId = typeof item?.agent?.id === 'string' && item.agent.id !== '' ? item.agent.id : entryId
+    if (rendered.has(entryId) || rendered.has(agentId)) continue
+    const normalized = stagePlacementHint(item, seatsById, slotsById)
+    if (normalized === null) continue
+    pushActor(agentId, normalized, item)
+  }
+
+  return stageSortObjects(objects)
+}
+
+/**
+ * 画家算法对象表。兼容旧的 (manifest, seatMap, items) 调用；新调用为
+ * (manifest, plan, items, speciesById)。返回的 desk/actor 对象均带 depth 与 zIndex；
+ * 有整幅背景美术时不再生成占位桌子。
+ */
+export function buildStageObjects(manifest, planOrSeatMap, items, speciesById) {
+  const isPlan = planOrSeatMap !== null && typeof planOrSeatMap === 'object'
+    && (Object.hasOwn(planOrSeatMap, 'seats') || Object.hasOwn(planOrSeatMap, 'standby'))
+  if (isPlan) return stageBuildPlanObjects(manifest, planOrSeatMap, items, speciesById)
+  return stageBuildLegacyObjects(manifest, planOrSeatMap, items)
 }

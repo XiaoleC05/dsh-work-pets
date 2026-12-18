@@ -10,31 +10,40 @@ const manifest = JSON.parse(readFileSync(new URL('../assets/manifest.json', impo
 const copy = () => structuredClone(manifest)
 const errorsOf = value => validateManifest(value).errors.join('\n')
 
-test('the shipped manifest is a valid v2 isometric 2.5D layout', () => {
+test('the shipped manifest is a valid v3 isometric 2.5D layout', () => {
   assert.equal(manifest.version, MANIFEST_VERSION)
-  assert.equal(manifest.version, 2)
+  assert.equal(manifest.version, 3)
   assert.equal(manifest.style, SCENE_STYLE)
   assert.deepEqual(validateManifest(manifest), { ok: true, errors: [] })
   assert.deepEqual(manifest.seats.map(seat => seat.id), ['main', 'sub1', 'sub2', 'sub3', 'sub4', 'sub5'])
   assert.deepEqual(manifest.seats.map(seat => seat.role), ['main', 'sub', 'sub', 'sub', 'sub', 'sub'])
   assert.equal(manifest.seats.length, 6)
   assert.equal(manifest.seats.every(seat => Math.abs(seat.cell.x - (seat.desk.x + seat.desk.width / 2)) < 1e-9), true)
-  assert.ok(manifest.zones.length >= 4)
+  assert.ok(manifest.zones.length >= 5)
+  assert.equal(manifest.zones.some(zone => zone.kind === 'standby'), true)
   assert.equal(manifest.stage.art.backdrop, null)
   assert.equal(manifest.stage.art.foreground, null)
   assert.equal(manifest.actors[manifest.seats[0].species].art, null)
   assert.deepEqual(ACTION_NAMES, ['think', 'read', 'write', 'terminal', 'net', 'work', 'wait', 'cheer', 'fail'])
 })
 
-test('v1 pixel manifests and unknown top-level fields are rejected', () => {
+test('v1 pixel manifests, v2 manifests and unknown top-level fields are rejected', () => {
   const legacy = copy()
   legacy.version = 1
   legacy.style = 'pixel'
   legacy.scene = { width: 204, height: 160 }
   const errors = errorsOf(legacy)
-  assert.match(errors, /version: must be 2/)
+  assert.match(errors, /version: must be 3/)
   assert.match(errors, /style: must be isometric-2\.5d/)
   assert.match(errors, /unexpected field scene/)
+
+  const previous = copy()
+  previous.version = 2
+  assert.match(errorsOf(previous), /version: must be 3/)
+
+  const unknown = copy()
+  unknown.extra = true
+  assert.match(errorsOf(unknown), /manifest: unexpected field extra/)
 })
 
 test('seats require the six canonical stations and in-world geometry', () => {
@@ -116,4 +125,177 @@ test('collectArtEntries lists slots in order and deduplicates paths for inlining
   ])
   assert.deepEqual(validateManifest(art), { ok: true, errors: [] })
   assert.deepEqual(collectAssetRefs(manifest), [])
+})
+
+test('shipped v3 navigation has 22 nodes, 21 edges and aligned entrance/desk anchors', () => {
+  assert.equal(manifest.navigation.nodes.length, 22)
+  assert.equal(manifest.navigation.edges.length, 21)
+  assert.equal(manifest.navigation.nodes.filter(node => node.kind === 'entrance').length, 1)
+  assert.equal(manifest.navigation.nodes.filter(node => node.kind === 'corridor').length, 12)
+  assert.equal(manifest.navigation.nodes.filter(node => node.kind === 'standby').length, 3)
+  assert.equal(manifest.navigation.nodes.filter(node => node.kind === 'desk').length, 6)
+  const entrance = manifest.navigation.nodes.find(node => node.id === 'entrance')
+  assert.deepEqual({ x: entrance.x, y: entrance.y }, manifest.entrance)
+  for (const seat of manifest.seats) {
+    const node = manifest.navigation.nodes.find(item => item.id === `desk-${seat.id}`)
+    assert.equal(node.kind, 'desk')
+    assert.deepEqual({ x: node.x, y: node.y }, seat.cell)
+  }
+  assert.deepEqual(
+    manifest.navigation.nodes.filter(node => node.kind === 'standby').map(node => node.id),
+    ['standby-1', 'standby-2', 'standby-3'],
+  )
+  assert.deepEqual(manifest.zones.find(zone => zone.kind === 'standby'), {
+    id: 'standby',
+    kind: 'standby',
+    labelKey: 'zone_standby',
+    rect: { x: 5.65, y: 8.5, width: 4.7, depth: 1.25 },
+    labelAt: { x: 5.78, y: 8.63 },
+  })
+})
+
+test('navigation container and node records reject missing data, unknown fields and bad ids/kinds', () => {
+  const noNavigation = copy()
+  delete noNavigation.navigation
+  assert.match(errorsOf(noNavigation), /navigation: not an object/)
+
+  const extraNavigation = copy()
+  extraNavigation.navigation.extra = true
+  assert.match(errorsOf(extraNavigation), /navigation: unexpected field extra/)
+
+  const emptyNodes = copy()
+  emptyNodes.navigation.nodes = []
+  const emptyErrors = errorsOf(emptyNodes)
+  assert.match(emptyErrors, /navigation\.nodes: must be a non-empty array/)
+  assert.match(emptyErrors, /entrance node is required/)
+
+  const extraNode = copy()
+  extraNode.navigation.nodes[1].label = 'Foyer'
+  assert.match(errorsOf(extraNode), /navigation\.nodes\[1\]: unexpected field label/)
+
+  const nonRecord = copy()
+  nonRecord.navigation.nodes[0] = 'entrance'
+  assert.match(errorsOf(nonRecord), /navigation\.nodes\[0\]: not an object/)
+
+  const duplicate = copy()
+  duplicate.navigation.nodes[1].id = 'entrance'
+  assert.match(errorsOf(duplicate), /duplicate node entrance/)
+
+  const badId = copy()
+  badId.navigation.nodes[1].id = 'Foyer Spine'
+  assert.match(errorsOf(badId), /must be lowercase kebab-case/)
+
+  const badKind = copy()
+  badKind.navigation.nodes[1].kind = 'stairs'
+  assert.match(errorsOf(badKind), /unknown node kind stairs/)
+
+  const badX = copy()
+  badX.navigation.nodes[1].x = '10'
+  assert.match(errorsOf(badX), /navigation\.nodes\[1\]\.x: not a finite number/)
+
+  const outside = copy()
+  outside.navigation.nodes[1].y = 10.5
+  assert.match(errorsOf(outside), /navigation\.nodes\[1\]: out of world bounds/)
+
+  const negative = copy()
+  negative.navigation.nodes[1].x = -0.1
+  assert.match(errorsOf(negative), /navigation\.nodes\[1\]: out of world bounds/)
+})
+
+test('navigation requires one aligned entrance node and canonical aligned desk nodes', () => {
+  const entranceMismatch = copy()
+  entranceMismatch.navigation.nodes.find(node => node.id === 'entrance').x += 0.01
+  assert.match(errorsOf(entranceMismatch), /navigation\.nodes\.entrance: must match entrance/)
+
+  const missingEntrance = copy()
+  missingEntrance.navigation.nodes = missingEntrance.navigation.nodes.filter(node => node.kind !== 'entrance')
+  assert.match(errorsOf(missingEntrance), /entrance node is required/)
+
+  const wrongEntranceName = copy()
+  wrongEntranceName.navigation.nodes.find(node => node.id === 'entrance').id = 'door'
+  assert.match(errorsOf(wrongEntranceName), /entrance node must be named entrance/)
+
+  const wrongEntranceKind = copy()
+  wrongEntranceKind.navigation.nodes.find(node => node.id === 'entrance').kind = 'corridor'
+  const kindErrors = errorsOf(wrongEntranceKind)
+  assert.match(kindErrors, /navigation\.nodes\.entrance\.kind: must be entrance/)
+  assert.match(kindErrors, /entrance node is required/)
+
+  const twoEntrances = copy()
+  twoEntrances.navigation.nodes.find(node => node.id === 'foyer-spine-3').kind = 'entrance'
+  assert.match(errorsOf(twoEntrances), /only one entrance node is allowed/)
+
+  const deskMismatch = copy()
+  deskMismatch.navigation.nodes.find(node => node.id === 'desk-sub1').x += 0.01
+  assert.match(errorsOf(deskMismatch), /navigation\.nodes\.desk-sub1: must match seats\.sub1\.cell/)
+
+  const missingDesk = copy()
+  missingDesk.navigation.nodes = missingDesk.navigation.nodes.filter(node => node.id !== 'desk-sub2')
+  assert.match(errorsOf(missingDesk), /missing desk-sub2/)
+
+  const wrongDeskKind = copy()
+  wrongDeskKind.navigation.nodes.find(node => node.id === 'desk-sub3').kind = 'corridor'
+  assert.match(errorsOf(wrongDeskKind), /navigation\.nodes\.desk-sub3\.kind: must be desk/)
+
+  const extraDesk = copy()
+  extraDesk.navigation.nodes.push({ id: 'desk-sub9', kind: 'desk', x: 5, y: 5 })
+  extraDesk.navigation.edges.push({ from: 'entrance', to: 'desk-sub9' })
+  assert.match(errorsOf(extraDesk), /unknown desk node/)
+})
+
+test('navigation allows at most three standby nodes and validates every edge', () => {
+  const fourStandby = copy()
+  fourStandby.navigation.nodes.push({ id: 'standby-4', kind: 'standby', x: 7, y: 9.6 })
+  fourStandby.navigation.edges.push({ from: 'entrance', to: 'standby-4' })
+  assert.match(errorsOf(fourStandby), /at most 3 standby nodes are allowed/)
+
+  const noStandby = copy()
+  noStandby.navigation.edges = noStandby.navigation.edges.filter(edge => !edge.from.startsWith('standby-') && !edge.to.startsWith('standby-'))
+  noStandby.navigation.nodes = noStandby.navigation.nodes.filter(node => node.kind !== 'standby')
+  assert.deepEqual(validateManifest(noStandby), { ok: true, errors: [] })
+
+  const edgesNotArray = copy()
+  edgesNotArray.navigation.edges = {}
+  assert.match(errorsOf(edgesNotArray), /navigation\.edges: must be an array/)
+
+  const extraEdgeField = copy()
+  extraEdgeField.navigation.edges[0].cost = 1
+  assert.match(errorsOf(extraEdgeField), /navigation\.edges\[0\]: unexpected field cost/)
+
+  const nonRecordEdge = copy()
+  nonRecordEdge.navigation.edges[0] = ['entrance', 'foyer-spine-3']
+  assert.match(errorsOf(nonRecordEdge), /navigation\.edges\[0\]: not an object/)
+
+  const missingTo = copy()
+  missingTo.navigation.edges.push({ from: 'entrance' })
+  assert.match(errorsOf(missingTo), /navigation\.edges\[21\]\.to: required/)
+
+  const unknownFrom = copy()
+  unknownFrom.navigation.edges.push({ from: 'nowhere', to: 'foyer-spine-3' })
+  assert.match(errorsOf(unknownFrom), /navigation\.edges\[21\]\.from: unknown node nowhere/)
+
+  const unknownTo = copy()
+  unknownTo.navigation.edges.push({ from: 'entrance', to: 'nowhere' })
+  assert.match(errorsOf(unknownTo), /navigation\.edges\[21\]\.to: unknown node nowhere/)
+
+  const selfLoop = copy()
+  selfLoop.navigation.edges.push({ from: 'entrance', to: 'entrance' })
+  assert.match(errorsOf(selfLoop), /self-loop entrance is not allowed/)
+
+  const duplicate = copy()
+  duplicate.navigation.edges.push({ from: 'foyer-spine-3', to: 'entrance' })
+  assert.match(errorsOf(duplicate), /duplicate edge foyer-spine-3-entrance/)
+
+  const duplicateSameDirection = copy()
+  duplicateSameDirection.navigation.edges.push({ from: 'entrance', to: 'foyer-spine-3' })
+  assert.match(errorsOf(duplicateSameDirection), /duplicate edge/)
+
+  const disconnected = copy()
+  disconnected.navigation.edges = disconnected.navigation.edges.filter(edge => !(
+    (edge.from === 'entrance' && edge.to === 'foyer-spine-3')
+    || (edge.from === 'foyer-spine-3' && edge.to === 'entrance')
+  ))
+  const disconnectedErrors = errorsOf(disconnected)
+  assert.match(disconnectedErrors, /navigation\.nodes\.foyer-spine-3: unreachable from entrance/)
+  assert.match(disconnectedErrors, /navigation\.nodes\.desk-main: unreachable from entrance/)
 })

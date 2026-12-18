@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "style": "isometric-2.5d",
   "stage": {
     "width": 960,
@@ -50,9 +50,65 @@
       "labelKey": "zone_rest",
       "rect": { "x": 0.65, "y": 8.15, "width": 3.75, "depth": 1.5 },
       "labelAt": { "x": 0.82, "y": 9.3 }
+    },
+    {
+      "id": "standby",
+      "kind": "standby",
+      "labelKey": "zone_standby",
+      "rect": { "x": 5.65, "y": 8.5, "width": 4.7, "depth": 1.25 },
+      "labelAt": { "x": 5.78, "y": 8.63 }
     }
   ],
   "entrance": { "x": 11.15, "y": 9.35 },
+  "navigation": {
+    "nodes": [
+      { "id": "entrance", "kind": "entrance", "x": 11.15, "y": 9.35 },
+      { "id": "foyer-spine-3", "kind": "corridor", "x": 10.0, "y": 9.25 },
+      { "id": "corridor-south", "kind": "corridor", "x": 8.36, "y": 9.25 },
+      { "id": "foyer-spine-2", "kind": "corridor", "x": 8.1, "y": 9.25 },
+      { "id": "foyer-spine-1", "kind": "corridor", "x": 6.2, "y": 9.25 },
+      { "id": "corridor-east-mid", "kind": "corridor", "x": 8.36, "y": 4.15 },
+      { "id": "corridor-east-back", "kind": "corridor", "x": 8.36, "y": 1.95 },
+      { "id": "aisle-mid-2", "kind": "corridor", "x": 7.1, "y": 4.15 },
+      { "id": "aisle-mid-1", "kind": "corridor", "x": 4.5, "y": 4.15 },
+      { "id": "aisle-mid-0", "kind": "corridor", "x": 1.9, "y": 4.15 },
+      { "id": "aisle-back-2", "kind": "corridor", "x": 7.1, "y": 1.95 },
+      { "id": "aisle-back-1", "kind": "corridor", "x": 4.5, "y": 1.95 },
+      { "id": "aisle-back-0", "kind": "corridor", "x": 1.9, "y": 1.95 },
+      { "id": "standby-1", "kind": "standby", "x": 6.2, "y": 8.85 },
+      { "id": "standby-2", "kind": "standby", "x": 8.1, "y": 8.8 },
+      { "id": "standby-3", "kind": "standby", "x": 10.0, "y": 8.75 },
+      { "id": "desk-main", "kind": "desk", "x": 1.9, "y": 2.3 },
+      { "id": "desk-sub1", "kind": "desk", "x": 4.5, "y": 2.3 },
+      { "id": "desk-sub2", "kind": "desk", "x": 7.1, "y": 2.3 },
+      { "id": "desk-sub3", "kind": "desk", "x": 1.9, "y": 4.65 },
+      { "id": "desk-sub4", "kind": "desk", "x": 4.5, "y": 4.65 },
+      { "id": "desk-sub5", "kind": "desk", "x": 7.1, "y": 4.65 }
+    ],
+    "edges": [
+      { "from": "entrance", "to": "foyer-spine-3" },
+      { "from": "foyer-spine-3", "to": "corridor-south" },
+      { "from": "corridor-south", "to": "foyer-spine-2" },
+      { "from": "foyer-spine-2", "to": "foyer-spine-1" },
+      { "from": "corridor-south", "to": "corridor-east-mid" },
+      { "from": "corridor-east-mid", "to": "corridor-east-back" },
+      { "from": "corridor-east-mid", "to": "aisle-mid-2" },
+      { "from": "aisle-mid-2", "to": "aisle-mid-1" },
+      { "from": "aisle-mid-1", "to": "aisle-mid-0" },
+      { "from": "corridor-east-back", "to": "aisle-back-2" },
+      { "from": "aisle-back-2", "to": "aisle-back-1" },
+      { "from": "aisle-back-1", "to": "aisle-back-0" },
+      { "from": "foyer-spine-1", "to": "standby-1" },
+      { "from": "foyer-spine-2", "to": "standby-2" },
+      { "from": "foyer-spine-3", "to": "standby-3" },
+      { "from": "aisle-back-0", "to": "desk-main" },
+      { "from": "aisle-back-1", "to": "desk-sub1" },
+      { "from": "aisle-back-2", "to": "desk-sub2" },
+      { "from": "aisle-mid-0", "to": "desk-sub3" },
+      { "from": "aisle-mid-1", "to": "desk-sub4" },
+      { "from": "aisle-mid-2", "to": "desk-sub5" }
+    ]
+  },
   "seats": [
     {
       "id": "main",

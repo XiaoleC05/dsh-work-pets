@@ -1,8 +1,8 @@
 # 素材许可
 
-`assets/manifest.json` 与客户端占位图形（等距房间、桌子、圆润黏土风角色、头像）由本仓库代码生成或描述，未使用第三方图片、字体、角色或商标。
+`assets/manifest.json` 与客户端占位图形（等距房间、桌子、候场区地毯、圆润黏土风角色、头像）由本仓库代码生成或描述，未使用第三方图片、字体、角色或商标。
 
-`docs/preview.png`、`docs/preview.zh.png` 是本仓库客户端在本地用占位美术渲染的界面截图；许可与代码相同，为 MIT，见仓库根目录 `LICENSE`。
+`docs/preview.png`、`docs/preview.zh.png` 是本仓库客户端在本地用占位美术渲染的值班台界面截图；许可与代码相同，为 MIT，见仓库根目录 `LICENSE`。
 
 当前 `assets/` 目录不包含任何正式背景或角色帧图；`stage.art` 与 `actors.*.art` 均为 `null`。以后加入的外部美术必须满足：
 

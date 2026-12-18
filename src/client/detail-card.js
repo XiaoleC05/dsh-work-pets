@@ -118,8 +118,8 @@ export function createDetailComponents(React, MANIFEST, ASSET_IMAGES, formatDura
   })
 
   function DetailCard(props) {
-    const { agent, activity, seat, t, onClose, onGoto, todos, visible,
-      returnFocusRef, fallbackFocusRef } = props
+    const { agent, activity, seat, species, t, onClose, onGoto, todos, visible,
+      returnFocusRef, fallbackFocusRef, id } = props
     const ref = React.useRef(null)
     const closeRef = React.useRef(onClose)
     closeRef.current = onClose
@@ -136,7 +136,7 @@ export function createDetailComponents(React, MANIFEST, ASSET_IMAGES, formatDura
     React.useEffect(() => {
       if (visible !== true || typeof document === 'undefined') return undefined
       const onDocumentKeyDown = event => {
-        if (event.key !== 'Escape') return
+        if (event.key !== 'Escape' || event.defaultPrevented) return
         event.stopPropagation()
         event.preventDefault()
         closeRef.current?.()
@@ -152,6 +152,7 @@ export function createDetailComponents(React, MANIFEST, ASSET_IMAGES, formatDura
     const now = useNow(running && visible === true && Number.isFinite(activity?.since))
     const status = statusOf(activity)
     const name = agentName(agent, t)
+    const portraitSpecies = species ?? seat?.species
     const portraitAction = running ? activity.action : (activity?.waiting ? 'wait' : 'think')
     const rows = [h('div', { key: 'status', style: { display: 'flex', alignItems: 'center', gap: 6 } },
       h('span', {
@@ -163,6 +164,19 @@ export function createDetailComponents(React, MANIFEST, ASSET_IMAGES, formatDura
     const durationRow = running && Number.isFinite(activity.since)
       ? h('div', { key: 'dur', 'aria-live': 'off' }, t('detailDuration', {
         duration: formatDuration(Math.max(0, now - activity.since)),
+      })) : null
+    const waitKind = running && activity?.waiting && typeof activity.waitKind === 'string'
+      ? activity.waitKind : null
+    if (waitKind && ['approval', 'question', 'plan-review', 'other'].includes(waitKind)) {
+      rows.push(h('div', { key: 'waitKind' }, t('waitKind_' + waitKind)))
+    }
+    const callCount = running && Number.isSafeInteger(activity.callCount) && activity.callCount > 0
+      ? activity.callCount : 0
+    const failedCount = running && Number.isSafeInteger(activity.failedCount) && activity.failedCount > 0
+      ? activity.failedCount : 0
+    const statsRow = callCount > 0 || failedCount > 0
+      ? h('div', { key: 'toolStats', 'aria-live': 'off' }, t('detailToolStats', {
+        calls: callCount, failed: failedCount,
       })) : null
     if (running && todos && Number.isInteger(todos.done) && Number.isInteger(todos.total)) {
       rows.push(h('div', { key: 'todos' }, t('detailTodos', todos)))
@@ -180,7 +194,7 @@ export function createDetailComponents(React, MANIFEST, ASSET_IMAGES, formatDura
     }
 
     return h('div', {
-      ref, className: 'wp-detail-card', role: 'dialog', 'aria-modal': 'false',
+      ref, id, className: 'wp-detail-card', role: 'dialog', 'aria-modal': 'false',
       'aria-labelledby': titleId, tabIndex: -1, onKeyDown,
       style: {
         display: 'flex', flexDirection: 'column', gap: 8, padding: 10, marginTop: 8,
@@ -189,18 +203,19 @@ export function createDetailComponents(React, MANIFEST, ASSET_IMAGES, formatDura
       },
     },
     h('div', { style: { display: 'flex', gap: 10, alignItems: 'center' } },
-      seat ? h(Portrait, { species: seat.species, action: portraitAction }) : null,
+      portraitSpecies ? h(Portrait, { species: portraitSpecies, action: portraitAction }) : null,
       h('div', { style: { minWidth: 0, flex: 1 } },
         h('div', {
           id: titleId,
           style: { fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
         }, name),
-        seat ? h('div', { style: { color: 'var(--dsw-alias-label-secondary)' } }, t(`animal_${seat.species}`)) : null)),
+        portraitSpecies ? h('div', { style: { color: 'var(--dsw-alias-label-secondary)' } }, t(`animal_${portraitSpecies}`)) : null)),
     h('div', {
       'aria-live': 'polite',
       style: { display: 'flex', flexDirection: 'column', gap: 4, color: 'var(--dsw-alias-label-secondary)' },
     }, rows),
     durationRow,
+    statsRow,
     h('div', { style: { display: 'flex', gap: 6, justifyContent: 'flex-end' } },
       agent?.depth > 0 && typeof onGoto === 'function'
         ? h('button', { type: 'button', onClick: onGoto, style: dcButton(true) }, t('gotoChild'))

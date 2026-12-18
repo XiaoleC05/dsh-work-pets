@@ -1,5 +1,17 @@
 # 变更日志
 
+## 0.4.0 — 2026-12-18
+
+- 舞台扩容为“六工位 + 三候场位 + 队列溢出”：manifest 升至 v3，新增 22 节点 / 21 边走廊导航图与 `standby` 分区；角色从入口沿路线入座或候场，工位空出时由等待队列按序晋升，已在座者不换桌，溢出者进入名册队列行。
+- 角色身份改为稳定 persona：根为水豚，子智能体按最少使用次数从物种池分配，候场、晋升、离场、重入都不换物种；`seats[].species` 仅保留工位主题语义。
+- 连续运动改为 WAAPI 路线关键帧：入场/晋升以终点为基准、离场以起点为基准；移动中按路线进度实时更新角色 z-index；隐藏页签暂停位移、姿态动画与计时并从剩余时间继续；减少动态效果时直接结算；修复纯活动/工具/统计更新不刷新舞台与详情卡的问题。
+- 投影升至 `STATE_VERSION = 3`，新增 `hostTurn/step/stepSince/stepCount/callCount/failedCount`；`callCount` 统计回合内每次工具调用，`failedCount` 只统计 `surfaceOp === 'append'` 且 `isError === true` 的失败结果；`pendingInteraction` 只读 `.kind` 并细分为 approval/question/plan-review/other，客户端不接收富交互对象。
+- 新增值班控制台：等待/进行中/新结果概览条、固定顺序且可筛选与名称搜索的在岗名册（含候场/队列）、本页签内存的近期动态（最新在前、最多 30 条、清空不重放）、带等待类型与工具统计的详情卡；焦点、Esc 优先级、roving tabindex 与重复 live 播报收敛均按真实浏览器检查修正。
+- 新增 DSH 原生快捷键 `workPets.focusRoster`：桌面默认 `Ctrl/⌘ + Shift + F`，Web 默认 `Ctrl/⌘ + Alt + F`（避开宿主 `session.fork` 的 Web 默认），仅页面区域生效；帮助按钮/面板支持 `?` 开关，读取 DSH catalog 显示实际键帽。
+- 客户端改用零依赖静态 ESM 子集打包器：从唯一入口自动解析 23 个可达模块，模块独立 factory 作用域，构建期报告缺导出/循环依赖/动态导入，LF/CRLF 构建逐字节确定性。
+- 样式改用 DSH 主题 token（移除强制 light），加强浅色下信息文字与搜索/筛选控件边界，补充 forced-colors 舞台保护与触控 44px；新增 [架构说明](docs/ARCHITECTURE.md)，更新 README、美术契约 v3、详情文档与中英文预览、118 条对齐词条。
+- 新增可选本地真实浏览器冒烟脚本 `scripts/local-browser-regression.mjs`（65 项检查：真实 React 19 + 当前 `client.js` + 无头 Edge/Chrome + DSH asar 只读抽取；缺环境自动 SKIP，不进发布包）；单元/集成测试增至 261 项。
+
 ## 0.3.0 — 2026-12-18
 
 - 像素办公室重构为 2.5D 等距办公室：960×560 舞台、12×10 格世界，六个工位与办公区、茶室、运动区、休息区、入口。
