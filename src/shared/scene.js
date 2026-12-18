@@ -1,9 +1,9 @@
 /**
- * 2.5D 场景清单（assets/manifest.json v2）的纯校验与素材索引。
+ * 2.5D 场景清单（assets/manifest.json v3）的纯校验与素材索引。
  * 不碰 DOM，可被构建脚本与客户端共用。
  */
 
-export const MANIFEST_VERSION = 2
+export const MANIFEST_VERSION = 3
 export const SCENE_STYLE = 'isometric-2.5d'
 export const ACTION_NAMES = ['think', 'read', 'write', 'terminal', 'net', 'work', 'wait', 'cheer', 'fail']
 export const ASSET_MIME = {
@@ -17,9 +17,12 @@ export const ASSET_MIME = {
   '.svg': 'image/svg+xml',
 }
 
-const SCENE_ZONE_KINDS = ['office', 'tea', 'fitness', 'rest']
+const SCENE_ZONE_KINDS = ['office', 'tea', 'fitness', 'rest', 'standby']
 const SCENE_SEAT_IDS = ['main', 'sub1', 'sub2', 'sub3', 'sub4', 'sub5']
 const SCENE_TONE_KEYS = ['fur', 'furLight', 'furDark', 'belly', 'accent', 'ink']
+const SCENE_NODE_KINDS = ['entrance', 'corridor', 'standby', 'desk']
+const SCENE_NODE_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+const SCENE_MAX_STANDBY = 3
 
 const sceneIsRecord = value => typeof value === 'object' && value !== null && !Array.isArray(value)
 const sceneIsText = value => typeof value === 'string' && value.trim() !== ''
@@ -78,6 +81,155 @@ function sceneAssetPath(value, at, errors) {
   else if (!assetMime(value)) errors.push(`${at}: unsupported asset extension ${value}`)
 }
 
+/** Validate the v3 walk graph against the stage, entrance and seat cells. */
+function sceneNavigation(manifest, world, errors) {
+  const navigation = manifest.navigation
+  if (!sceneIsRecord(navigation)) {
+    errors.push('navigation: not an object')
+    return
+  }
+  sceneKeys(navigation, ['nodes', 'edges'], 'navigation', errors)
+
+  const nodes = new Map()
+  const nodeList = []
+  if (!Array.isArray(navigation.nodes) || navigation.nodes.length === 0) {
+    errors.push('navigation.nodes: must be a non-empty array')
+  } else {
+    navigation.nodes.forEach((node, index) => {
+      const at = `navigation.nodes[${index}]`
+      if (!sceneIsRecord(node)) {
+        errors.push(`${at}: not an object`)
+        return
+      }
+      sceneKeys(node, ['id', 'kind', 'x', 'y'], at, errors)
+      const idValid = sceneIsText(node.id) && SCENE_NODE_ID.test(node.id)
+      if (!idValid) {
+        if (sceneIsText(node.id)) errors.push(`${at}.id: must be lowercase kebab-case`)
+        else errors.push(`${at}.id: required`)
+      } else if (nodes.has(node.id)) {
+        errors.push(`${at}.id: duplicate node ${node.id}`)
+      }
+      if (!SCENE_NODE_KINDS.includes(node.kind)) errors.push(`${at}.kind: unknown node kind ${String(node.kind)}`)
+      if (!sceneIsFinite(node.x)) errors.push(`${at}.x: not a finite number`)
+      if (!sceneIsFinite(node.y)) errors.push(`${at}.y: not a finite number`)
+      if (sceneIsFinite(node.x) && sceneIsFinite(node.y)
+        && (node.x < 0 || node.x > world.columns || node.y < 0 || node.y > world.rows)) {
+        errors.push(`${at}: out of world bounds`)
+      }
+      if (idValid && !nodes.has(node.id)) {
+        nodes.set(node.id, node)
+        nodeList.push(node)
+      }
+    })
+  }
+
+  const entranceNodes = nodeList.filter(node => node.kind === 'entrance')
+  if (entranceNodes.length === 0) errors.push('navigation.nodes: entrance node is required')
+  else if (entranceNodes.length > 1) errors.push('navigation.nodes: only one entrance node is allowed')
+  for (const node of nodeList) {
+    if (node.kind === 'entrance' && node.id !== 'entrance') {
+      errors.push(`navigation.nodes.${node.id}.id: entrance node must be named entrance`)
+    }
+    if (node.id === 'entrance' && node.kind !== 'entrance') {
+      errors.push(`navigation.nodes.${node.id}.kind: must be entrance`)
+    }
+  }
+  if (entranceNodes.length === 1 && entranceNodes[0].id === 'entrance'
+    && sceneIsRecord(manifest.entrance)
+    && sceneIsFinite(entranceNodes[0].x) && sceneIsFinite(entranceNodes[0].y)
+    && sceneIsFinite(manifest.entrance.x) && sceneIsFinite(manifest.entrance.y)
+    && (Math.abs(entranceNodes[0].x - manifest.entrance.x) > 1e-9
+      || Math.abs(entranceNodes[0].y - manifest.entrance.y) > 1e-9)) {
+    errors.push('navigation.nodes.entrance: must match entrance')
+  }
+
+  const standbyCount = nodeList.filter(node => node.kind === 'standby').length
+  if (standbyCount > SCENE_MAX_STANDBY) {
+    errors.push(`navigation.nodes: at most ${SCENE_MAX_STANDBY} standby nodes are allowed`)
+  }
+
+  const seatCells = new Map()
+  for (const seat of Array.isArray(manifest.seats) ? manifest.seats : []) {
+    if (sceneIsRecord(seat) && sceneIsText(seat.id) && sceneIsRecord(seat.cell)
+      && sceneIsFinite(seat.cell.x) && sceneIsFinite(seat.cell.y)) {
+      seatCells.set(seat.id, seat.cell)
+    }
+  }
+  for (const seatId of SCENE_SEAT_IDS) {
+    const id = `desk-${seatId}`
+    const node = nodes.get(id)
+    if (node === undefined) {
+      errors.push(`navigation.nodes: missing ${id}`)
+      continue
+    }
+    if (node.kind !== 'desk') {
+      errors.push(`navigation.nodes.${id}.kind: must be desk`)
+      continue
+    }
+    const cell = seatCells.get(seatId)
+    if (cell !== undefined && sceneIsFinite(node.x) && sceneIsFinite(node.y)
+      && (Math.abs(node.x - cell.x) > 1e-9 || Math.abs(node.y - cell.y) > 1e-9)) {
+      errors.push(`navigation.nodes.${id}: must match seats.${seatId}.cell`)
+    }
+  }
+  for (const node of nodeList) {
+    if (node.kind === 'desk' && !SCENE_SEAT_IDS.some(seatId => node.id === `desk-${seatId}`)) {
+      errors.push(`navigation.nodes.${node.id}.id: unknown desk node`)
+    }
+  }
+
+  const reachable = new Map()
+  for (const id of nodes.keys()) reachable.set(id, new Set())
+  if (!Array.isArray(navigation.edges)) {
+    errors.push('navigation.edges: must be an array')
+  } else {
+    const edgeKeys = new Set()
+    navigation.edges.forEach((edge, index) => {
+      const at = `navigation.edges[${index}]`
+      if (!sceneIsRecord(edge)) {
+        errors.push(`${at}: not an object`)
+        return
+      }
+      sceneKeys(edge, ['from', 'to'], at, errors)
+      const fromOk = sceneIsText(edge.from)
+      const toOk = sceneIsText(edge.to)
+      if (!fromOk) errors.push(`${at}.from: required`)
+      if (!toOk) errors.push(`${at}.to: required`)
+      if (!fromOk || !toOk) return
+      if (!nodes.has(edge.from)) errors.push(`${at}.from: unknown node ${edge.from}`)
+      if (!nodes.has(edge.to)) errors.push(`${at}.to: unknown node ${edge.to}`)
+      if (edge.from === edge.to) {
+        errors.push(`${at}: self-loop ${edge.from} is not allowed`)
+        return
+      }
+      const key = edge.from < edge.to ? `${edge.from}\0${edge.to}` : `${edge.to}\0${edge.from}`
+      if (edgeKeys.has(key)) {
+        errors.push(`${at}: duplicate edge ${edge.from}-${edge.to}`)
+        return
+      }
+      edgeKeys.add(key)
+      if (nodes.has(edge.from) && nodes.has(edge.to)) {
+        reachable.get(edge.from).add(edge.to)
+        reachable.get(edge.to).add(edge.from)
+      }
+    })
+  }
+  if (nodes.has('entrance')) {
+    const seen = new Set(['entrance'])
+    const queue = ['entrance']
+    for (let cursor = 0; cursor < queue.length; cursor++) {
+      for (const next of reachable.get(queue[cursor]) ?? []) {
+        if (seen.has(next)) continue
+        seen.add(next)
+        queue.push(next)
+      }
+    }
+    for (const id of nodes.keys()) {
+      if (!seen.has(id)) errors.push(`navigation.nodes.${id}: unreachable from entrance`)
+    }
+  }
+}
+
 /** 只允许 assets/ 下的相对路径，且扩展名在白名单内。 */
 export function isSafeAssetPath(path) {
   if (!sceneIsText(path) || path.includes('\\') || path.startsWith('/') || /^[a-z]+:/i.test(path)) return false
@@ -123,7 +275,7 @@ export function collectAssetRefs(manifest) {
 export function validateManifest(manifest) {
   const errors = []
   if (!sceneIsRecord(manifest)) return { ok: false, errors: ['manifest: not an object'] }
-  sceneKeys(manifest, ['version', 'style', 'stage', 'zones', 'entrance', 'seats', 'actors'], 'manifest', errors)
+  sceneKeys(manifest, ['version', 'style', 'stage', 'zones', 'entrance', 'navigation', 'seats', 'actors'], 'manifest', errors)
   if (manifest.version !== MANIFEST_VERSION) errors.push(`manifest.version: must be ${MANIFEST_VERSION}`)
   if (manifest.style !== SCENE_STYLE) errors.push(`manifest.style: must be ${SCENE_STYLE}`)
 
@@ -212,6 +364,8 @@ export function validateManifest(manifest) {
       }
     })
   }
+
+  sceneNavigation(manifest, world, errors)
 
   if (!sceneIsRecord(manifest.actors)) {
     errors.push('actors: not an object')
