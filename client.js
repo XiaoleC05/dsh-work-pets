@@ -6,226 +6,483 @@ window.__ModuleLoader__.load({
   factory(require) {
     var React = require('react');
     var MANIFEST = {
-  "version": 1,
-  "frame": {
-    "width": 32,
-    "height": 32
-  },
-  "scene": {
-    "width": 204,
-    "height": 160,
-    "back": "scene-back.png",
-    "seats": [
-      {
-        "id": "main",
-        "role": "main",
-        "species": "capybara",
-        "x": 0,
-        "y": 36,
-        "width": 68,
-        "height": 62,
-        "sprite": {
-          "x": 18,
-          "y": 40
-        },
-        "desk": {
-          "x": 0,
-          "y": 68,
-          "width": 68,
-          "height": 30,
-          "off": "desk-main-off.png",
-          "on": "desk-main-on.png"
-        }
-      },
-      {
-        "id": "sub1",
-        "role": "sub",
-        "species": "owl",
-        "x": 68,
-        "y": 36,
-        "width": 68,
-        "height": 62,
-        "sprite": {
-          "x": 86,
-          "y": 40
-        },
-        "desk": {
-          "x": 68,
-          "y": 68,
-          "width": 68,
-          "height": 30,
-          "off": "desk-sub-off.png",
-          "on": "desk-sub-on.png"
-        }
-      },
-      {
-        "id": "sub2",
-        "role": "sub",
-        "species": "beaver",
-        "x": 136,
-        "y": 36,
-        "width": 68,
-        "height": 62,
-        "sprite": {
-          "x": 154,
-          "y": 40
-        },
-        "desk": {
-          "x": 136,
-          "y": 68,
-          "width": 68,
-          "height": 30,
-          "off": "desk-sub-off.png",
-          "on": "desk-sub-on.png"
-        }
-      },
-      {
-        "id": "sub3",
-        "role": "sub",
-        "species": "fox",
-        "x": 0,
-        "y": 98,
-        "width": 68,
-        "height": 62,
-        "sprite": {
-          "x": 18,
-          "y": 102
-        },
-        "desk": {
-          "x": 0,
-          "y": 130,
-          "width": 68,
-          "height": 30,
-          "off": "desk-sub-off.png",
-          "on": "desk-sub-on.png"
-        }
-      },
-      {
-        "id": "sub4",
-        "role": "sub",
-        "species": "frog",
-        "x": 68,
-        "y": 98,
-        "width": 68,
-        "height": 62,
-        "sprite": {
-          "x": 86,
-          "y": 102
-        },
-        "desk": {
-          "x": 68,
-          "y": 130,
-          "width": 68,
-          "height": 30,
-          "off": "desk-sub-off.png",
-          "on": "desk-sub-on.png"
-        }
-      },
-      {
-        "id": "sub5",
-        "role": "sub",
-        "species": "duck",
-        "x": 136,
-        "y": 98,
-        "width": 68,
-        "height": 62,
-        "sprite": {
-          "x": 154,
-          "y": 102
-        },
-        "desk": {
-          "x": 136,
-          "y": 130,
-          "width": 68,
-          "height": 30,
-          "off": "desk-sub-off.png",
-          "on": "desk-sub-on.png"
-        }
-      }
-    ]
-  },
-  "actions": {
-    "think": {
-      "row": 0,
-      "frames": 4,
-      "fps": 3,
-      "loop": true
+  "version": 2,
+  "style": "isometric-2.5d",
+  "stage": {
+    "width": 960,
+    "height": 560,
+    "projection": {
+      "tileWidth": 72,
+      "tileHeight": 36,
+      "originX": 480,
+      "originY": 132,
+      "elevation": 45
     },
-    "read": {
-      "row": 1,
-      "frames": 4,
-      "fps": 4,
-      "loop": true
+    "world": {
+      "columns": 12,
+      "rows": 10
     },
-    "write": {
-      "row": 2,
-      "frames": 4,
-      "fps": 6,
-      "loop": true
-    },
-    "terminal": {
-      "row": 3,
-      "frames": 4,
-      "fps": 6,
-      "loop": true
-    },
-    "net": {
-      "row": 4,
-      "frames": 4,
-      "fps": 4,
-      "loop": true
-    },
-    "work": {
-      "row": 5,
-      "frames": 4,
-      "fps": 5,
-      "loop": true
-    },
-    "wait": {
-      "row": 6,
-      "frames": 4,
-      "fps": 3,
-      "loop": true
-    },
-    "cheer": {
-      "row": 7,
-      "frames": 4,
-      "fps": 6,
-      "loop": false
-    },
-    "fail": {
-      "row": 8,
-      "frames": 4,
-      "fps": 4,
-      "loop": false
+    "wallHeight": 1.8,
+    "slabHeight": 0.42,
+    "art": {
+      "backdrop": null,
+      "foreground": null
     }
   },
-  "animals": {
+  "zones": [
+    {
+      "id": "office",
+      "kind": "office",
+      "labelKey": "zone_office",
+      "rect": { "x": 0.55, "y": 1.05, "width": 8.15, "depth": 6.15 },
+      "labelAt": { "x": 0.4, "y": 6.95 }
+    },
+    {
+      "id": "tea",
+      "kind": "tea",
+      "labelKey": "zone_tea",
+      "rect": { "x": 9.0, "y": 0.8, "width": 2.65, "depth": 2.95 },
+      "labelAt": { "x": 9.15, "y": 3.5 }
+    },
+    {
+      "id": "fitness",
+      "kind": "fitness",
+      "labelKey": "zone_fitness",
+      "rect": { "x": 8.85, "y": 4.35, "width": 2.8, "depth": 4.0 },
+      "labelAt": { "x": 11.15, "y": 4.5 }
+    },
+    {
+      "id": "rest",
+      "kind": "rest",
+      "labelKey": "zone_rest",
+      "rect": { "x": 0.65, "y": 8.15, "width": 3.75, "depth": 1.5 },
+      "labelAt": { "x": 0.82, "y": 9.3 }
+    }
+  ],
+  "entrance": { "x": 11.15, "y": 9.35 },
+  "seats": [
+    {
+      "id": "main",
+      "role": "main",
+      "species": "capybara",
+      "cell": { "x": 1.9, "y": 2.3 },
+      "desk": { "x": 1.05, "y": 2.66, "width": 1.7, "depth": 0.66, "height": 0.62 }
+    },
+    {
+      "id": "sub1",
+      "role": "sub",
+      "species": "owl",
+      "cell": { "x": 4.5, "y": 2.3 },
+      "desk": { "x": 3.65, "y": 2.66, "width": 1.7, "depth": 0.66, "height": 0.62 }
+    },
+    {
+      "id": "sub2",
+      "role": "sub",
+      "species": "beaver",
+      "cell": { "x": 7.1, "y": 2.3 },
+      "desk": { "x": 6.25, "y": 2.66, "width": 1.7, "depth": 0.66, "height": 0.62 }
+    },
+    {
+      "id": "sub3",
+      "role": "sub",
+      "species": "fox",
+      "cell": { "x": 1.9, "y": 4.65 },
+      "desk": { "x": 1.05, "y": 5.01, "width": 1.7, "depth": 0.66, "height": 0.62 }
+    },
+    {
+      "id": "sub4",
+      "role": "sub",
+      "species": "frog",
+      "cell": { "x": 4.5, "y": 4.65 },
+      "desk": { "x": 3.65, "y": 5.01, "width": 1.7, "depth": 0.66, "height": 0.62 }
+    },
+    {
+      "id": "sub5",
+      "role": "sub",
+      "species": "duck",
+      "cell": { "x": 7.1, "y": 4.65 },
+      "desk": { "x": 6.25, "y": 5.01, "width": 1.7, "depth": 0.66, "height": 0.62 }
+    }
+  ],
+  "actors": {
     "capybara": {
-      "sheet": "animals/capybara.png"
+      "labelKey": "animal_capybara",
+      "tone": {
+        "fur": "#b88b67",
+        "furLight": "#e0bea0",
+        "furDark": "#7e5b40",
+        "belly": "#f5e6d6",
+        "accent": "#e07055",
+        "ink": "#3b2b24"
+      },
+      "art": null
     },
     "owl": {
-      "sheet": "animals/owl.png"
+      "labelKey": "animal_owl",
+      "tone": {
+        "fur": "#8c7b70",
+        "furLight": "#c5b5a7",
+        "furDark": "#5f5149",
+        "belly": "#f3e9dc",
+        "accent": "#e28a4e",
+        "ink": "#2f2925"
+      },
+      "art": null
     },
     "beaver": {
-      "sheet": "animals/beaver.png"
+      "labelKey": "animal_beaver",
+      "tone": {
+        "fur": "#9a6f4e",
+        "furLight": "#cfa37e",
+        "furDark": "#694730",
+        "belly": "#f0dcc4",
+        "accent": "#4c9b8e",
+        "ink": "#35251b"
+      },
+      "art": null
     },
     "fox": {
-      "sheet": "animals/fox.png"
+      "labelKey": "animal_fox",
+      "tone": {
+        "fur": "#dc8c53",
+        "furLight": "#f6bd89",
+        "furDark": "#a45b2f",
+        "belly": "#fff1e1",
+        "accent": "#d9534f",
+        "ink": "#3e2a1f"
+      },
+      "art": null
     },
     "frog": {
-      "sheet": "animals/frog.png"
+      "labelKey": "animal_frog",
+      "tone": {
+        "fur": "#76a77e",
+        "furLight": "#b2d5a4",
+        "furDark": "#4e7660",
+        "belly": "#f2e9c9",
+        "accent": "#e98169",
+        "ink": "#283b2d"
+      },
+      "art": null
     },
     "duck": {
-      "sheet": "animals/duck.png"
+      "labelKey": "animal_duck",
+      "tone": {
+        "fur": "#e9c56f",
+        "furLight": "#fae6a5",
+        "furDark": "#bf9847",
+        "belly": "#fff5dc",
+        "accent": "#5b9fc4",
+        "ink": "#44351f"
+      },
+      "art": null
     }
   }
 }
 ;
-    var ASSET_IMAGES = {"scene-back.png":"data:image/png;base64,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","desk-main-off.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEQAAAAeCAYAAACVBrgjAAABDklEQVR42mPw0hP/f31pLhzX1LfhxchqBys+fPIySRimDxQWDKMBQiBA0HHXxLlDIhAIBcishWvAeDRARgNkNMvQPkBAgYANj6aQIYpxRSihiIYHyIv9XaN4fxciQJpDdEZxiA4iQFYU2o/iQnv6BgilsTdgAUIrh4PkPj3ejBW/XCSDUw6ECZlLLffiDBBKUgGpAQIKDBgmN0Co5d4BDxDkwMAXKCMmQJCzy5BKIcSWF6QECKFyA1menAAhxs2DMoUQg4dtlqFV7TUkA4SW7RuaB8hgb0DRtR1C16aylRZWPCKa7qMBMlQ7dyAAYmS7qKBgkNhwxtj8ywADBBUMMzAaIKMBMhogowFCqwABAMEyHQWgqm/NAAAAAElFTkSuQmCC","desk-main-on.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEQAAAAeCAYAAACVBrgjAAABJElEQVR42mPw0hP/f31pLhz/vx6HFyOrHaz48MnLJGGYPlBYMIwGCIEAQcddE+cOiUAgFCD9H/6DMUkBgi0FoAfIUEglVAuQ4ZxCSM4yuGIeW4AM9lRC9TIEFAjY8IhKIcMJ44pQQhEND5AX+7tG8f4uRIA0h+iM4hAdRICsKLQfxYX29A0QSmNvwAKEVg4HyX16vBkrfrlIBqccCBMyl1ruxRkglKQCUgMEFBgwTG6AUMu9Ax4gyIGBL1BGTIAgZ5chlUKILS9ICRBC5QayPDkBQoybB2UKIQYP2yxDq9prSAYILds3NA+Qwd6Aoms7hJ44+3EXVjwimu6jATJUO3cgAGJku6igYJDYcMbY/MsAAwQVDDMwGiCjATIaIKMBQqsAAQAFpjm1b/g8DgAAAABJRU5ErkJggg==","desk-sub-off.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEQAAAAeCAYAAACVBrgjAAAA2ElEQVR42mPw0hP/f31pLhzX1LfhxchqBys+fPIySRimDxQWDKMBQiBA0HHXxLlDIhAIBcishWvAeDRARgNkNMvQPkBAgYANj6aQIYpxRSihiIYHyIv9XaN4fxciQJpDdEZxiA4iQFYU2o/iQvvRACEqQChNdvT2BDXdizNAKHHcQAQItfSOBshogFApQIgtLwZTgBDj5tEUMpplRgOENgEy2g4ZqJahlRZWPGKb7qMBMhT6MiAAYmS7qKBgkNhwxtj8ywADBBUMMzAaIKMBMhogowFCqwABAHJt0z8TCI0TAAAAAElFTkSuQmCC","desk-sub-on.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEQAAAAeCAYAAACVBrgjAAAA70lEQVR42mPw0hP/f31pLhz/vx6HFyOrHaz48MnLJGGYPlBYMIwGCIEAQcddE+cOiUAgFCD9H/6DMUkBgi0FoAfIUEglVAuQ4ZxCSM4yuGIeW4AM9lRC9TIEFAjY8IhKIcMJ44pQQhEND5AX+7tG8f4uRIA0h+iM4hAdRICsKLQfxYX2owFCVIBQmuzo7QlquhdngFDiuIEIEGrpHQ2Q0QChUoAQW14MpgAhxs2jKWQ0y4wGCG0CZLQdMkAtw+zHXVjxiG26jwbIUOjLgACIke2igoJBYsMZY/MvAwwQVDDMwGiAjAbIaICMBgitAgQAttLv79w+USAAAAAASUVORK5CYII=","animals/capybara.png":"data:image/png;base64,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","animals/owl.png":"data:image/png;base64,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","animals/beaver.png":"data:image/png;base64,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","animals/fox.png":"data:image/png;base64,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","animals/frog.png":"data:image/png;base64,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","animals/duck.png":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAAEgCAYAAADi73wxAAASXElEQVR42u1dPauuRxU9PyG1YCOxuTY26dIGQhDyB7TUxsb6/oQ06a0EL0i6W1vbWQimSQpBCKSwMng7iyPPhbnOHWbmna89a82z18CQ5OScd83ee+35ep9n7acnNTW1sfbZRx88awx+bffs+7fG/+fvv3hGOoFlDL1/8+aH75+vjrIdjX8r8qOc0DuGFUGfIUGMPzuWEf+j8W9F/tCD8XG3Jl3PGFYGfYQEFvij/kfj32rmr/USARFjYErAO/ifIf7U5M85weMYLLDRtjP4/gjyWznhtDGsxEbbzuB7KvLHy3/t56ucwDqGHSQYwbXG3+17JQB4DEh8JcCB2x+G2feOCZAetlt+fof4H0l+hhnw9FkYbTuD77UCgMdwMgm1AhiQ799ffFjtOxJg9xiYEhBtOyL+NAkQjPzLb36U7akTLBIAMQYkCZhsR8WfMglK3er5kNYxWN9CPSLB9bs7SLjT/wzxP+IscP3O3179FPYtbIyPSMAYH/FllKX/GeIPJX/p2i81PvTVwU8fPtuJ30KCHfZ7xachf63Hxq90Qu6Oeyd+SwLutB/t/934FORPg90yA6y6AkTi9yRgDn8Vtmf/0ybAf//1h/d67ISVd+Cs+DUSeLB/Bz7FoTfngNT4uOd+f8QJaPxRAqz6HkD+PzQBghPSLYMXfDQB7+L/oxNgxSx4Mj6agHfwP82df/j3+GDX64BeJ6DxcwSYwR/F9ux/qhUgvdp65IDUCbMz0G78lAC9+KsT0Jv/qW6ASve7O5bgU/FXEdCz/49eAVbvQYXvD58yCXYvf0j83DZoBH/VVag3/9MehndmPxt+S/AtCOjV/3RJEPddJ38kfg57NwE8+5/6kYhHj8VaPQ26G5+BAJ79r6amxrwyCF/4bsmP3OcJ3zc+DfkRThC+b3yKA3GLPrzwhX/LmR8lhiR83/j05Jc+vvBVH0D6+MK/e30A7/r4wnesDSoCCN91ArTq4lsFQPi+8Olm/x4HWEiDC98PvrZAwtcWiC0BvOnTC1/1AVzr0wtf9QG69OGt76GF7w//uLOAvgkV/u3I3/pWkMWDUcL3jU9B/hc/+XmTTvxqJ+QwamPZgV8by278dCxW+Kj4w8l/GX71b199/O7fH80AVvLcLWOxxI8/vzSWXfhxr/llFh8Zf3gLhl/9y6+f3/17cETaUx3JlQRoGYslfvx5tbHswo97bSwz+Oj4U8z+wfjQgwPe/PD988vPX7z9Z+ilKikz0nzxLFcbizV+LgFyY9mBH+y9/F8byyw+Mv40s39sfOqE4ICv/vj7qo7kLAFaxmKJn243Ho3FEv/62eXvy++tfhnBR8f/FivACn38MJOMrAAr8ePZt3UFsMJvXQFm8ZHxp7n5SfeAl9HB8fEMEHqsIzl6GMspEz8aizV+PPs+Gos1flgB4gQojWUGHxV/igSIiRffAgQHBCfEM0A8E4SZclQbP7ecto7FCj+egVvGYokfEuC7f/z14Vhm8BHxp0uC4IhgVIsTZh2QW07jz20ZixV+ugUpjWUH/pUAodfGclr8abZB8XIW9zTQub6qQEMOP4yhNpZd+CW/IPBLYzkt/lRJkBOEDUZay4OX8MMYcmPZjZ/zCwo/tj+M5dT4UyQAUh5c+L7xaZPAkz698FUfwL0+vfBVH0BNTS03M8h+2e/WePQ+D40t+1UfAOYEFmzZr/oA298AQgZA9qs+APSFaGQAZL/qA0BVAZABkP2qDwCVxUMGQParPgBUGxIZANkvbVCJwwpfCcCiT48mgOxXfYCt+vDIAMh+1QeAzkCMBJT9qg8A1adHbwFkv+oDwPTp0QSU/aoPsF0fniEAsl/1AWi+iEEFQParPgBUHx5NQNnvvD5Aa7dwAjIAsh9vP5z8j/TpLfXhkQGQ/Xj7aROgpAqAKBCBKJAh++3tpzj05gwqacKUFI1HnRAHIBaI3REA2Y+3/8gEWFkgIvx9qpH5KAArJDpkP9Z+ugSIDWoxflWBiNJnWs9Ash9rPwX5c5VXSkKttd8dlQhfhT+CLfux9sPbw7JDn/8y3yNF4fCzXoHWd4GrfGYJNzfWERLIfpz9PAmQcWww7E+v/1z+50cfvPvvUQcE/Hef04ibG+sMvuzH2M+TAK0zUKVPBaC3L5qBZD/WfpokiPd3tWIItT56DhnFS/92dP8p+3H2Ux2GWfTpH2FbFMiQ/aoPANOHZwiA7Fd9AKg+PEMAZL/qA6ipqeVmBuEL3y35kfs84fvGpyE/wgnC941PcSBG6cML3zc+xcyPeiFa+L7x6clv6QTh+8Y/hvwWThC+b/zjyC95cOGrPoAIIPy7JUCPMvGqJwJPxbcg4En4t3gidFSb/jL4V7/+3Xt9xAmn4ls9jXkK/ir/H7sFWumAE/GZtyAjr2ci/U+XAC3irJYEPAGfVR798sHzN591+QLtf6oE6JHnDnu/1y8/WbYHPwmfUZ9/ZD+O9j9tEjyagVYafyK+1T38KP7I7M/i/+POAuH90ZUOOA0f7f/cZwRfrLgQ2O1/OPl75Llj41dtA07CTx8Mm70SXI0/cg5A+p+G/C39ks+IHRDkNLzgpyScPRCehr/a/xTk75XnDk5YRb7T8FddCZ6Kv8r/lPv+VnnuWEzVK37YcswQ8GT8YzVBU7HTVnnsnER374sSd8CPtwFhK9B6BrgD/rEKEfFsUdJ6DzPIIyeke1IP+Lk9cM9B8HT8Wf/TJEBNFbjFAaPXgjF+PBMh8Eftz+2Bd9q/Ch8Rf5oE+PHPPsyqAl8/H3FAqxMC/vXP3373xbseZrFd+LP2x2KyCPtn8VHxp0qA2AnB+FYHjOpTxvjpXnQ3/qz9veRbbf8sPiL+VGeAeC+Yu0Ww3III3yc+ZQLk+s4ACN8PPt01aKlbLn/C941P/0UYUh9f+L7waZNgpzy38H3j0z4TtFMfXvi+8dXU1BhXBc/43v2g2gDSpnfrB9UGkDa9Wz+oNoC06d36QbUBpE3v1g+qDSBterd+UG0AadO79YNqAxjrYtZe12OR5r6TPmjP65EupNFbCWglzZ170jCMAy0NXiNC63hmCLgSv/aCPDL+8IYmYO5x229fffxeUO6QACUCWuLHPrx82vqoM9sEtDUBSgS0WgZL+HEfHQt6+9FCwNX4KWbcWxJgd/xpE2CWgL1ngBp+biysZ4BeAq7CL2GW8Esr0u7405wBegm4Whu/JYDpOKy1+UsEzNk+SsAV+L1+i3FZ4k+TCD2OtNDGr82gO/AfETCnkT9DwB34LYdulvjDrz17CHj9/kpt/FSKozYWC/xeEl49+KyVgDO+6cHP6Qo90upEx58mCVoJmD4PssL4nCJZrupgrFa2S4Us9wxMGFsLAVf4JoefxiqQM/y/Hnx0/KmSoFb2MiXoyoejSpqUObUyC/zceEoa+TmypIfF1RLtOfyU6DP46PjTfgtcmp0tXotD4+fIV8JKybfyXhyFz+J/uscgcrODxXUYGv+p811YS/Ij8Bn8T7sK1JZka1mO3fi1zy9VZ9mVADvwkf6nIH9O7/2RHPaKpZAVP/5MS318Vvxd/qea/WMDW0RZV9wMsOL3juFu+Lv8T7n9eWT8SnUw4fvGpzwAjzqg1wnC941PmQStxq8SSBW+b3xtgYSvLZASQPhKgAO3QVbfAwjfF/6Rq4D08YWv+gDSxxe+6gNIH1/4ampqapYrk/DVXAbAe40ChudsVCQDFADvNQoYNPpVJAMUAO81Chg0+lUkAxQA7zUKGDT6VSQDFADvNQoYNPpVJAMUAO81Chg0+lUkAxSAO2nzn4j/pCIZXATokekW/j0SkCoBREDh78R3nQAzs4/V05Ce8N0nAGMAdAY4w/dKAiMC5HTpLTXqha8zAE0Actr41hr1wsfGnyoBEAF4qmjj1wJgXSDDCz5D/CmTYCcBnvRNLM0Xkaj4H3UWsAhA61tJ1vUBPOI/6ZtgXAByasS1vnoM3vFZEpCC/LsDULpbfhQAS3n0tI5WqTSRJf4u+1kSEE5+EfD9z3v98pO3/eXnL9728N9XVwJ+cC9doJIDSrIYqxxQ06cvEdCyPkBclO8RflxBxUKff4f96PjTHHpXzECnEzCtwVXDT2to3TEBd8SfOgF2z8CjBJwtEFGqTHn9PGCHXvvdU+1Hr0BUCbBzBioFf5SAM/r4Kwg4io+yn2EFornzRxCAaQaMxxBj1w7Bs7aj7WeIP80BGL0FQBMwFIlOsUv4YQxxsexT7UfGn2oLhJ6B0QS8PivFqOFffTU+yn5U/Cm3QTtnoHgMMwRc9UJK7eYj11e+EIOwnyH+NEkwMwPdgYAM+vzoBETEnyoBEDPwk/TxofgM8adKgt4ZaPXDWNLn34/PEP9j2mX4mx++r/brd+46Bq/YTGPYvjrUHPDPTz99260ckJthdo6Byf7d2Az201yTosiXW2Z3jYHNfkTyIe2nIT8iCDV57h1jYLQflXzIJISRv/Tyw4494CN5busxsNq/a/+Ntp/my7Fct54BWm5CLMfAbP/OlQ85Blry5xywcgZovQa0GgO7/TtWPqT99OTPfWN5fUmS3g9b41uM4RT7LbAZ7Kcif4s4atgPBgesfByhVZx11RhOs38lNoP9xyVAeBgqdkB4OGpnAFaN4TT7V2Iz2H/U9mf17Ps0Ic5qtQKw22+9AiDGcBT50eSL76dnx6Dkw9qvFWACf0UCaAVwvgI8DcpjxwRc/Ux+D378LLsX+1diM9hPlQAt8tilA9Iu/NwYduKj7bcsU4WwnzYJHs1A1kFoXQF246Ptty6Uh7D/qLOAlTRe7wshqFJBaPvvig8nf488tgX5RvFXKySfZv8d8GnI3yORjZLnttiDn2z/6fgU5GeTRxe+D3zqBNghjy183/gUh96cQTVdHCt5dOH7wj82AYIT0ofThC98Nwmw4hAqfN/4NHf+OX34XgfM6vML3xc+3QqQKv4+ckDqhNXqxMK/Pz7NDVBJ833HEix8v/hHrwCr96DC94dPmQS7lz/h+8anPAyj9PGF7w+fLgmkzy/83fi0j0RIn1/4u/DVKoERvprLAKC/Zt+F//zNZ88l/Ov/1fBLf6t2OAFr8ugWZFuJX8NA46uBCdizHy3Jo8+QP3Qr/BoGGl8NTMCZG4lVNw8t5JvFn1kBrPHVwAScxV75GuBq/N6H0ZD4amACzmCvqE6firnO4uc+kxVfDUzAFdijY8g99zKLn/tMVnw1MAFb8FvrA4w8A1968nEGv/SZbPhqYAK24I/8+8wKMIqZe5lkZAXYja9GkgDh72ZWn3QMrfvv+O2nFhmQVomQmNCs+GoLtz+zs/CKJIg/o+cQ2qI2ZyUTiMZXIz+EtojjzhwCHxGwFX9UoQ6Nr/YgIL0EXHkIbZVHnz0ElsSgevBnCIjGVysEY4SAs4fQmRlw9BBYm4VHZ+BRVQYEvlpDErQEYOaLqJaD96P77/hnPTcgs/vw2dkXja82eRawqEvVI89d+r0dJFylUI3Gd0/29L97CZj7jNlka5XmtiTgCP6qCpU78V2TP76BGdGGz/2890uYWhLsWv5HZuE74bslf3oInQ3A6DeRNQK0ynMrAZQAU9eQswQcfRaFQZ5b+vxaAbIJ0EPA0RUgfaYl9BZhJqQ8uPT5b34G6CXgyjNAC/ZqaUB0AqLw3SfBagKuOACP4q+6BUIlIAJfd/5kBGzFXqFPibafwf9KAiABGWdgtP278ZUAzrcA2gIpAeABGJ0Fre7glQDaBkH06XvGYCUPzmC/tj8HrAI7HozbJc/NloAu9flPuRGylkZByXNLn1/NvT689PnV1NTUcjOTvKDm+myALpKhSKhByc9QJMNrAmoCAB4IEfUBTk3AL79+fr7jBOB25kfUBzg1AS/yh36nCUDkJy2SwZaAqxNgZAKwWIFEfuIiGXdNwBF8ixVI5D+gSMbdEnAUXwlweAIoATkmACUAQYEMjwnIMAGI/IMJYPFEphJQCeBmC1TSxNlZFIItAXfjKwE21QdQAnJOAEqAjfUBlIDaAh2TBFb1AZSAXPhqBPfgSkAcvtqi+gAr8JFvZKESkAFf5J+oD7AavycBEfho+60mIdfkn9Gnt5AHb0lCa3lypP26BSJIAA/6+KwJuAtfh17H+viqD6AEKH7juIsAwsfhKwFEQCWAtj//r7Te4vw4APHfjOrjCx+DrxbNQGl9r5YApH8zMwMKH4OvBChUjawFofY3wj8LXwmgGVgrgJLg/QqPrfr0aaVJ4Z+JrwTI3EW36tOvOHwJH4uvJn181QdQkz6+6gPct/0Pcm3GaUQWdmcAAAAASUVORK5CYII="};
-    var zh = {"meta":{"title":"动物办公室","description":"像素小动物坐在工位上，由真实智能体状态驱动。从会话标题栏的门图标打开。","detail":"docs/DETAIL.zh.md"},"doorOpen":"打开办公室","doorClose":"关闭办公室","tabTitle":"办公室","tabGuideTitle":"动物办公室","tabGuideDesc":"把你的智能体变成坐在工位上的像素小动物。","think":"思考中","read":"阅读中","search":"搜索中","write":"写入中","terminal":"终端操作","net":"联网中","work":"忙碌中","wait":"等待处理","cheer":"完成","fail":"出错","idle":"空闲","entering":"入座中","leaving":"离开中","detailTitle":"智能体：{name}","detailAction":"当前：{action}","detailDuration":"本轮已用 {duration}","detailCalls":"{count} 个并行调用","gotoChild":"进入会话","overflow":"还有 {count} 位在忙","empty":"全部工位空闲","mainAgent":"主智能体","detailClose":"关闭","detailDepth":"第 {depth} 层","endedDone":"已完成","endedFailed":"出错","endedCancelled":"已取消","endedBlocked":"被阻止","animal_capybara":"水豚班长","animal_owl":"猫头鹰","animal_beaver":"河狸","animal_fox":"狐狸","animal_frog":"青蛙","animal_duck":"小鸭","preparing":"正在同步任务状态","projectionError":"部分智能体状态暂时不可用。","detailTodos":"待办 {done}/{total}","officeSessions":"项目与会话","projectSessions":"项目工作台","projectLabel":"项目","newSession":"新建会话","openingSession":"正在打开…","newSessionHint":"新会话会在 DSH 对话区打开；输入并发送任务后开始运行。","sessionStartFailed":"未能打开新会话，请重试。","recentSessions":"最近会话","resumeSession":"恢复会话 {name}，状态：{status}","sessionWaiting":"等待你处理","sessionRunning":"运行中","sessionDone":"有未读完成","sessionFailed":"有未读失败","sessionRecent":"最近","noProjectSessions":"此项目还没有可恢复的会话。","noWorkspaces":"先在 DSH 工作区添加项目目录。","loadingWorkspaces":"正在读取项目…","waitingAgents":"智能体等待你处理","attentionAgent":"{name} 正在等待你处理","moreWaiting":"还有 {count} 位智能体等待","openSession":"进入会话","completionNotice":"{name} · {status}","dismiss":"关闭提醒","chooseProject":"请选择项目"};
-    var en = {"meta":{"title":"Work pets","description":"Pixel animals sit at desks, driven by real agent states. Open the office from the session header.","detail":"docs/DETAIL.md"},"doorOpen":"Open office","doorClose":"Close office","tabTitle":"Office","tabGuideTitle":"Work pets","tabGuideDesc":"See your agents as pixel animals at their desks.","think":"Thinking","read":"Reading","search":"Searching","write":"Writing","terminal":"Terminal","net":"Networking","work":"Working","wait":"Waiting for you","cheer":"Done","fail":"Error","idle":"Idle","entering":"Entering","leaving":"Leaving","detailTitle":"Agent: {name}","detailAction":"Current: {action}","detailDuration":"Turn elapsed {duration}","detailCalls":"{count} parallel calls","gotoChild":"Go to session","overflow":"{count} more agents working","empty":"All desks empty","mainAgent":"Main agent","detailClose":"Close","detailDepth":"Depth {depth}","endedDone":"Done","endedFailed":"Failed","endedCancelled":"Cancelled","endedBlocked":"Blocked","animal_capybara":"Capybara lead","animal_owl":"Owl","animal_beaver":"Beaver","animal_fox":"Fox","animal_frog":"Frog","animal_duck":"Duckling","preparing":"Preparing status","projectionError":"Some agent details are unavailable.","detailTodos":"Tasks {done}/{total}","officeSessions":"Project and sessions","projectSessions":"Project office","projectLabel":"Project","newSession":"New session","openingSession":"Opening…","newSessionHint":"A blank conversation opens in DSH. Enter and send your task there to start the agent.","sessionStartFailed":"Could not open a new session. Try again.","recentSessions":"Recent sessions","resumeSession":"Resume {name}, status: {status}","sessionWaiting":"Waiting for you","sessionRunning":"Running","sessionDone":"Unread completion","sessionFailed":"Unread failure","sessionRecent":"Recent","noProjectSessions":"This project has no saved conversations yet.","noWorkspaces":"Add a project directory in DSH Workspaces first.","loadingWorkspaces":"Loading projects…","waitingAgents":"Agents waiting for you","attentionAgent":"{name} needs your attention","moreWaiting":"{count} more agents waiting","openSession":"Open session","completionNotice":"{name} · {status}","dismiss":"Dismiss","chooseProject":"Choose a project"};
+    var ASSET_IMAGES = {};
+    var zh = {"meta":{"title":"动物办公室","description":"2.5D 等距动物办公室：六个工位、茶室、运动区和休息区，由真实智能体状态驱动。从会话标题栏的门图标打开。","detail":"docs/DETAIL.zh.md"},"doorOpen":"打开办公室","doorClose":"关闭办公室","tabTitle":"办公室","tabGuideTitle":"动物办公室","tabGuideDesc":"把你的智能体放进 2.5D 等距办公室，工位、流转和提醒都由真实状态驱动。","zone_office":"办公区","zone_tea":"茶室","zone_fitness":"运动区","zone_rest":"休息区","zone_entrance":"入口","think":"思考中","read":"阅读中","search":"搜索中","write":"写入中","terminal":"终端操作","net":"联网中","work":"忙碌中","wait":"等待处理","cheer":"完成","fail":"出错","idle":"空闲","entering":"入座中","leaving":"离开中","detailTitle":"智能体：{name}","detailAction":"当前：{action}","detailDuration":"本轮已用 {duration}","detailCalls":"{count} 个并行调用","gotoChild":"进入会话","overflow":"还有 {count} 位在忙","empty":"全部工位空闲","mainAgent":"主智能体","detailClose":"关闭","detailDepth":"第 {depth} 层","endedDone":"已完成","endedFailed":"出错","endedCancelled":"已取消","endedBlocked":"被阻止","animal_capybara":"水豚班长","animal_owl":"猫头鹰","animal_beaver":"河狸","animal_fox":"狐狸","animal_frog":"青蛙","animal_duck":"小鸭","preparing":"正在同步任务状态","projectionError":"部分智能体状态暂时不可用。","detailTodos":"待办 {done}/{total}","officeSessions":"项目与会话","projectSessions":"项目工作台","projectLabel":"项目","newSession":"新建会话","openingSession":"正在打开…","newSessionHint":"新会话会在 DSH 对话区打开；输入并发送任务后开始运行。","sessionStartFailed":"未能打开新会话，请重试。","recentSessions":"最近会话","resumeSession":"恢复会话 {name}，状态：{status}","sessionWaiting":"等待你处理","sessionRunning":"运行中","sessionDone":"有未读完成","sessionFailed":"有未读失败","sessionRecent":"最近","noProjectSessions":"此项目还没有可恢复的会话。","noWorkspaces":"先在 DSH 工作区添加项目目录。","loadingWorkspaces":"正在读取项目…","waitingAgents":"智能体等待你处理","attentionAgent":"{name} 正在等待你处理","moreWaiting":"还有 {count} 位智能体等待","openSession":"进入会话","completionNotice":"{name} · {status}","dismiss":"关闭提醒","chooseProject":"请选择项目"};
+    var en = {"meta":{"title":"Work pets","description":"A 2.5D isometric animal office with six desks, a tea room, fitness corner, and lounge, driven by real agent states. Open it from the session header.","detail":"docs/DETAIL.md"},"doorOpen":"Open office","doorClose":"Close office","tabTitle":"Office","tabGuideTitle":"Work pets","tabGuideDesc":"See your agents in a 2.5D isometric office driven by real states.","zone_office":"Desk studio","zone_tea":"Tea room","zone_fitness":"Fitness","zone_rest":"Lounge","zone_entrance":"Entrance","think":"Thinking","read":"Reading","search":"Searching","write":"Writing","terminal":"Terminal","net":"Networking","work":"Working","wait":"Waiting for you","cheer":"Done","fail":"Error","idle":"Idle","entering":"Entering","leaving":"Leaving","detailTitle":"Agent: {name}","detailAction":"Current: {action}","detailDuration":"Turn elapsed {duration}","detailCalls":"{count} parallel calls","gotoChild":"Go to session","overflow":"{count} more agents working","empty":"All desks empty","mainAgent":"Main agent","detailClose":"Close","detailDepth":"Depth {depth}","endedDone":"Done","endedFailed":"Failed","endedCancelled":"Cancelled","endedBlocked":"Blocked","animal_capybara":"Capybara lead","animal_owl":"Owl","animal_beaver":"Beaver","animal_fox":"Fox","animal_frog":"Frog","animal_duck":"Duckling","preparing":"Preparing status","projectionError":"Some agent details are unavailable.","detailTodos":"Tasks {done}/{total}","officeSessions":"Project and sessions","projectSessions":"Project office","projectLabel":"Project","newSession":"New session","openingSession":"Opening…","newSessionHint":"A blank conversation opens in DSH. Enter and send your task there to start the agent.","sessionStartFailed":"Could not open a new session. Try again.","recentSessions":"Recent sessions","resumeSession":"Resume {name}, status: {status}","sessionWaiting":"Waiting for you","sessionRunning":"Running","sessionDone":"Unread completion","sessionFailed":"Unread failure","sessionRecent":"Recent","noProjectSessions":"This project has no saved conversations yet.","noWorkspaces":"Add a project directory in DSH Workspaces first.","loadingWorkspaces":"Loading projects…","waitingAgents":"Agents waiting for you","attentionAgent":"{name} needs your attention","moreWaiting":"{count} more agents waiting","openSession":"Open session","completionNotice":"{name} · {status}","dismiss":"Dismiss","chooseProject":"Choose a project"};
     
+    // ---- iso ----
+    /**
+ * 等距 2.5D 投影：世界坐标以格为单位，x/y 在地面，z 向上。
+ * 返回逻辑屏幕坐标（未乘响应式缩放）；depth 越大越靠近镜头。
+ */
+function projectPoint(point, projection) {
+  const p = projection ?? {}
+  const x = Number.isFinite(point?.x) ? point.x : 0
+  const y = Number.isFinite(point?.y) ? point.y : 0
+  const z = Number.isFinite(point?.z) ? point.z : 0
+  const tileWidth = Number.isFinite(p.tileWidth) ? p.tileWidth : 0
+  const tileHeight = Number.isFinite(p.tileHeight) ? p.tileHeight : 0
+  const originX = Number.isFinite(p.originX) ? p.originX : 0
+  const originY = Number.isFinite(p.originY) ? p.originY : 0
+  const elevation = Number.isFinite(p.elevation) ? p.elevation : 0
+  return {
+    x: originX + (x - y) * (tileWidth / 2),
+    y: originY + (x + y) * (tileHeight / 2) - z * elevation,
+    depth: x + y,
+  }
+}
+
+/**
+ * 地面矩形四角，顺序为后、右、前、左（x/y 增大方向）。
+ * @param {{x:number,y:number,width:number,depth:number}} rect
+ */
+function projectRect(rect, projection, z = 0) {
+  const { x, y, width, depth } = rect
+  return [
+    projectPoint({ x, y, z }, projection),
+    projectPoint({ x: x + width, y, z }, projection),
+    projectPoint({ x: x + width, y: y + depth, z }, projection),
+    projectPoint({ x, y: y + depth, z }, projection),
+  ]
+}
+
+/** SVG polygon 的 points 字符串，保留亚像素以支持连续位移。 */
+function polygonPoints(points, digits = 1) {
+  return points.map(point => point.x.toFixed(digits) + ',' + point.y.toFixed(digits)).join(' ')
+}
+
+    // ---- scene ----
+    /**
+ * 2.5D 场景清单（assets/manifest.json v2）的纯校验与素材索引。
+ * 不碰 DOM，可被构建脚本与客户端共用。
+ */
+
+const MANIFEST_VERSION = 2
+const SCENE_STYLE = 'isometric-2.5d'
+const ACTION_NAMES = ['think', 'read', 'write', 'terminal', 'net', 'work', 'wait', 'cheer', 'fail']
+const ASSET_MIME = {
+  '.webp': 'image/webp',
+  '.png': 'image/png',
+  '.gif': 'image/gif',
+  '.apng': 'image/apng',
+  '.avif': 'image/avif',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+}
+
+const SCENE_ZONE_KINDS = ['office', 'tea', 'fitness', 'rest']
+const SCENE_SEAT_IDS = ['main', 'sub1', 'sub2', 'sub3', 'sub4', 'sub5']
+const SCENE_TONE_KEYS = ['fur', 'furLight', 'furDark', 'belly', 'accent', 'ink']
+
+const sceneIsRecord = value => typeof value === 'object' && value !== null && !Array.isArray(value)
+const sceneIsText = value => typeof value === 'string' && value.trim() !== ''
+const sceneIsFinite = value => Number.isFinite(value)
+const sceneIsPositive = value => Number.isFinite(value) && value > 0
+
+function sceneKeys(value, allowed, at, errors) {
+  for (const key of Object.keys(value)) {
+    if (!allowed.includes(key)) errors.push(`${at}: unexpected field ${key}`)
+  }
+}
+
+function sceneRect(value, world, at, errors, allowed = ['x', 'y', 'width', 'depth']) {
+  if (!sceneIsRecord(value)) {
+    errors.push(`${at}: not a rectangle`)
+    return false
+  }
+  sceneKeys(value, allowed, at, errors)
+  for (const field of ['x', 'y', 'width', 'depth']) {
+    if (!sceneIsFinite(value[field])) errors.push(`${at}.${field}: not a finite number`)
+  }
+  if (!sceneIsPositive(value.width) || !sceneIsPositive(value.depth)) {
+    errors.push(`${at}: width and depth must be positive`)
+  }
+  if (sceneIsFinite(value.x) && sceneIsFinite(value.width) && (value.x < 0 || value.x + value.width > world.columns + 1e-9)) {
+    errors.push(`${at}: out of world columns`)
+  }
+  if (sceneIsFinite(value.y) && sceneIsFinite(value.depth) && (value.y < 0 || value.y + value.depth > world.rows + 1e-9)) {
+    errors.push(`${at}: out of world rows`)
+  }
+  return true
+}
+
+function scenePoint(value, world, at, errors, allowed = ['x', 'y']) {
+  if (!sceneIsRecord(value)) {
+    errors.push(`${at}: not a point`)
+    return
+  }
+  sceneKeys(value, allowed, at, errors)
+  if (!sceneIsFinite(value.x) || !sceneIsFinite(value.y)) {
+    errors.push(`${at}: x/y must be finite numbers`)
+    return
+  }
+  if (value.x < 0 || value.x > world.columns || value.y < 0 || value.y > world.rows) {
+    errors.push(`${at}: out of world bounds`)
+  }
+}
+
+function sceneAssetPath(value, at, errors) {
+  if (value === null || value === undefined) return
+  if (!sceneIsText(value)) {
+    errors.push(`${at}: expected a non-empty asset path or null`)
+    return
+  }
+  if (!isSafeAssetPath(value)) errors.push(`${at}: unsafe asset path ${value}`)
+  else if (!assetMime(value)) errors.push(`${at}: unsupported asset extension ${value}`)
+}
+
+/** 只允许 assets/ 下的相对路径，且扩展名在白名单内。 */
+function isSafeAssetPath(path) {
+  if (!sceneIsText(path) || path.includes('\\') || path.startsWith('/') || /^[a-z]+:/i.test(path)) return false
+  if (/[?#\0]/.test(path)) return false
+  const parts = path.split('/')
+  if (parts.some(part => part === '' || part === '.' || part === '..')) return false
+  return Boolean(assetMime(path))
+}
+
+function assetMime(path) {
+  if (typeof path !== 'string') return null
+  const dot = path.lastIndexOf('.')
+  if (dot < 0) return null
+  return ASSET_MIME[path.slice(dot).toLowerCase()] ?? null
+}
+
+/** 列出清单引用的所有美术槽，按清单顺序。 */
+function collectArtEntries(manifest) {
+  const entries = []
+  const art = manifest?.stage?.art
+  if (art?.backdrop) entries.push({ path: art.backdrop, role: 'backdrop', owner: 'stage' })
+  if (art?.foreground) entries.push({ path: art.foreground, role: 'foreground', owner: 'stage' })
+  for (const [species, actor] of Object.entries(manifest?.actors ?? {})) {
+    const clips = actor?.art?.clips
+    if (!sceneIsRecord(clips)) continue
+    for (const [action, path] of Object.entries(clips)) {
+      if (typeof path === 'string' && path !== '') {
+        entries.push({ path, role: 'clip', owner: `actor:${species}`, action })
+      }
+    }
+  }
+  return entries
+}
+
+function collectAssetRefs(manifest) {
+  return [...new Set(collectArtEntries(manifest).map(entry => entry.path))]
+}
+
+/**
+ * 校验清单结构与素材路径。返回全部错误，不抛异常。
+ * @returns {{ok: boolean, errors: string[]}}
+ */
+function validateManifest(manifest) {
+  const errors = []
+  if (!sceneIsRecord(manifest)) return { ok: false, errors: ['manifest: not an object'] }
+  sceneKeys(manifest, ['version', 'style', 'stage', 'zones', 'entrance', 'seats', 'actors'], 'manifest', errors)
+  if (manifest.version !== MANIFEST_VERSION) errors.push(`manifest.version: must be ${MANIFEST_VERSION}`)
+  if (manifest.style !== SCENE_STYLE) errors.push(`manifest.style: must be ${SCENE_STYLE}`)
+
+  const stage = manifest.stage
+  const world = { columns: 0, rows: 0 }
+  if (!sceneIsRecord(stage)) {
+    errors.push('stage: not an object')
+  } else {
+    sceneKeys(stage, ['width', 'height', 'projection', 'world', 'wallHeight', 'slabHeight', 'art'], 'stage', errors)
+    if (!sceneIsPositive(stage.width) || !sceneIsPositive(stage.height)) errors.push('stage: width/height must be positive')
+    if (!sceneIsPositive(stage.wallHeight)) errors.push('stage.wallHeight: must be positive')
+    if (!sceneIsPositive(stage.slabHeight)) errors.push('stage.slabHeight: must be positive')
+    if (sceneIsRecord(stage.world)) {
+      sceneKeys(stage.world, ['columns', 'rows'], 'stage.world', errors)
+      if (!Number.isInteger(stage.world.columns) || stage.world.columns <= 0) errors.push('stage.world.columns: must be a positive integer')
+      if (!Number.isInteger(stage.world.rows) || stage.world.rows <= 0) errors.push('stage.world.rows: must be a positive integer')
+      if (Number.isInteger(stage.world.columns)) world.columns = stage.world.columns
+      if (Number.isInteger(stage.world.rows)) world.rows = stage.world.rows
+    } else errors.push('stage.world: not an object')
+    const projection = stage.projection
+    if (!sceneIsRecord(projection)) {
+      errors.push('stage.projection: not an object')
+    } else {
+      sceneKeys(projection, ['tileWidth', 'tileHeight', 'originX', 'originY', 'elevation'], 'stage.projection', errors)
+      for (const field of ['tileWidth', 'tileHeight', 'elevation']) {
+        if (!sceneIsPositive(projection[field])) errors.push(`stage.projection.${field}: must be positive`)
+      }
+      for (const field of ['originX', 'originY']) {
+        if (!sceneIsFinite(projection[field])) errors.push(`stage.projection.${field}: must be finite`)
+      }
+    }
+    if (stage.art !== undefined) {
+      if (!sceneIsRecord(stage.art)) errors.push('stage.art: not an object')
+      else {
+        sceneKeys(stage.art, ['backdrop', 'foreground'], 'stage.art', errors)
+        sceneAssetPath(stage.art.backdrop, 'stage.art.backdrop', errors)
+        sceneAssetPath(stage.art.foreground, 'stage.art.foreground', errors)
+      }
+    }
+  }
+
+  if (!Array.isArray(manifest.zones) || manifest.zones.length === 0) {
+    errors.push('zones: must be a non-empty array')
+  } else {
+    const ids = new Set()
+    manifest.zones.forEach((zone, index) => {
+      const at = `zones[${index}]`
+      if (!sceneIsRecord(zone)) {
+        errors.push(`${at}: not an object`)
+        return
+      }
+      sceneKeys(zone, ['id', 'kind', 'labelKey', 'rect', 'labelAt'], at, errors)
+      if (!sceneIsText(zone.id) || ids.has(zone.id)) errors.push(`${at}.id: missing or duplicate`)
+      else ids.add(zone.id)
+      if (!SCENE_ZONE_KINDS.includes(zone.kind)) errors.push(`${at}.kind: unknown zone kind ${String(zone.kind)}`)
+      if (!sceneIsText(zone.labelKey)) errors.push(`${at}.labelKey: required`)
+      sceneRect(zone.rect, world, `${at}.rect`, errors)
+      if (zone.labelAt !== undefined) scenePoint(zone.labelAt, world, `${at}.labelAt`, errors)
+    })
+  }
+
+  scenePoint(manifest.entrance, world, 'entrance', errors)
+
+  if (!Array.isArray(manifest.seats) || manifest.seats.length !== SCENE_SEAT_IDS.length) {
+    errors.push(`seats: must contain exactly ${SCENE_SEAT_IDS.length} entries`)
+  } else {
+    const speciesSet = new Set()
+    manifest.seats.forEach((seat, index) => {
+      const at = `seats[${index}]`
+      if (!sceneIsRecord(seat)) {
+        errors.push(`${at}: not an object`)
+        return
+      }
+      sceneKeys(seat, ['id', 'role', 'species', 'cell', 'desk'], at, errors)
+      if (seat.id !== SCENE_SEAT_IDS[index]) errors.push(`${at}.id: expected ${SCENE_SEAT_IDS[index]}`)
+      if (seat.role !== (seat.id === 'main' ? 'main' : 'sub')) errors.push(`${at}.role: must match seat id`)
+      if (!sceneIsText(seat.species) || speciesSet.has(seat.species)) errors.push(`${at}.species: missing or duplicate`)
+      else speciesSet.add(seat.species)
+      scenePoint(seat.cell, world, `${at}.cell`, errors)
+      if (!sceneIsRecord(seat.desk)) {
+        errors.push(`${at}.desk: not an object`)
+      } else {
+        sceneKeys(seat.desk, ['x', 'y', 'width', 'depth', 'height'], `${at}.desk`, errors)
+        sceneRect(seat.desk, world, `${at}.desk`, errors, ['x', 'y', 'width', 'depth', 'height'])
+        if (!sceneIsPositive(seat.desk.height)) errors.push(`${at}.desk.height: must be positive`)
+      }
+    })
+  }
+
+  if (!sceneIsRecord(manifest.actors)) {
+    errors.push('actors: not an object')
+  } else {
+    for (const [species, actor] of Object.entries(manifest.actors)) {
+      const at = `actors.${species}`
+      if (!sceneIsRecord(actor)) {
+        errors.push(`${at}: not an object`)
+        continue
+      }
+      sceneKeys(actor, ['labelKey', 'tone', 'art'], at, errors)
+      if (!sceneIsText(actor.labelKey)) errors.push(`${at}.labelKey: required`)
+      if (!sceneIsRecord(actor.tone)) errors.push(`${at}.tone: not an object`)
+      else {
+        sceneKeys(actor.tone, SCENE_TONE_KEYS, `${at}.tone`, errors)
+        for (const key of SCENE_TONE_KEYS) {
+          if (!sceneIsText(actor.tone[key])) errors.push(`${at}.tone.${key}: required`)
+        }
+      }
+      if (actor.art !== null && actor.art !== undefined) {
+        if (!sceneIsRecord(actor.art)) errors.push(`${at}.art: expected object or null`)
+        else {
+          sceneKeys(actor.art, ['clips'], `${at}.art`, errors)
+          if (!sceneIsRecord(actor.art.clips)) errors.push(`${at}.art.clips: not an object`)
+          else {
+            for (const [action, path] of Object.entries(actor.art.clips)) {
+              if (!ACTION_NAMES.includes(action)) errors.push(`${at}.art.clips.${action}: unknown action`)
+              sceneAssetPath(path, `${at}.art.clips.${action}`, errors)
+            }
+          }
+        }
+      }
+    }
+    for (const seat of manifest.seats ?? []) {
+      if (sceneIsRecord(seat) && sceneIsText(seat.species) && !Object.hasOwn(manifest.actors, seat.species)) {
+        errors.push(`actors.${seat.species}: missing actor for ${seat.id}`)
+      }
+    }
+  }
+
+  return { ok: errors.length === 0, errors }
+}
+
     // ---- tool-category ----
     /** Map a tool name to a coarse, non-sensitive action category. */
 
@@ -597,6 +854,7 @@ function activityOf(status, view) {
     action,
     waiting,
     parallel: active && view?.active ? view.parallel : 0,
+    turnId: Number.isSafeInteger(view?.turnId) && view.turnId >= 0 ? view.turnId : null,
     since: active && !view?.active ? null : (view?.since ?? null),
     ended: active ? null : (view?.ended ?? null),
   }
@@ -763,6 +1021,64 @@ function recentWorkspaceSessions(
   }
 }
 
+    // ---- motion ----
+    /**
+ * 2.5D 角色过渡：连续缓动、无 steps() 跳帧。
+ * 状态身份优先用后端 turnId，旧投影无 turnId 时回退到 since。
+ */
+
+function sameTurn(activity, outcome) {
+  if (!activity || !outcome) return false
+  if (activity.turnId != null && outcome.turnId != null) return activity.turnId === outcome.turnId
+  return outcome.since === activity.since || activity.since === null
+}
+
+function sameOutcome(a, b) {
+  if (!a || !b || a.ended !== b.ended) return false
+  if (a.turnId != null && b.turnId != null) return a.turnId === b.turnId
+  return a.since === b.since
+}
+
+function departure(previous, outcome) {
+  if (!previous) return null
+  if (outcome && sameTurn(previous.activity, outcome)) {
+    if (outcome.ended === 'done') return 'cheer'
+    if (outcome.ended === 'failed') return 'fail'
+  }
+  return 'leave'
+}
+
+function actorAction(activityAction, transition) {
+  if (transition === 'leave') return 'work'
+  if (transition === 'cheer' || transition === 'fail') return transition
+  if (activityAction === 'preparing') return 'think'
+  return activityAction
+}
+
+function nextTransition(action) {
+  return action === 'cheer' || action === 'fail' ? 'leave' : null
+}
+
+const TRANSITION_SPECS = Object.freeze({
+  enter: { name: 'wp-enter', duration: 760, easing: 'cubic-bezier(0.2, 0.72, 0.18, 1)' },
+  leave: { name: 'wp-leave', duration: 680, easing: 'cubic-bezier(0.4, 0, 0.8, 0.4)' },
+  cheer: { name: 'wp-cheer', duration: 560, easing: 'cubic-bezier(0.3, 0.7, 0.2, 1)' },
+  fail: { name: 'wp-fail', duration: 560, easing: 'cubic-bezier(0.3, 0.7, 0.2, 1)' },
+})
+
+/** 返回可直接写入 style.animation 的计划；减少动态效果时停用动画。 */
+function transitionPlan(kind, reduced = false, delay = 0) {
+  const spec = TRANSITION_SPECS[kind]
+  if (!spec) return { name: null, duration: 0, delay: 0, animation: 'none', fallbackMs: 0 }
+  return {
+    name: spec.name,
+    duration: spec.duration,
+    delay,
+    animation: reduced ? 'none' : `${spec.name} ${spec.duration}ms ${spec.easing} ${delay}ms both`,
+    fallbackMs: reduced ? 480 : Math.max(2400, spec.duration + delay + 900),
+  }
+}
+
     // ---- office-store ----
     const CONCURRENCY = 4
 const MAX_REFRESH_ATTEMPTS = 3
@@ -804,7 +1120,11 @@ function describeOffice(sessionId, list, statuses, previous, failed) {
       const todos = view?.active ? todoCount(values?.todos) : null
       active.push({ agent, activity, todos })
     } else if (view?.ended) {
-      outcomes.set(id, { ended: view.ended, since: view.since })
+      outcomes.set(id, {
+        ended: view.ended,
+        since: view.since,
+        turnId: Number.isSafeInteger(view.turnId) && view.turnId >= 0 ? view.turnId : null,
+      })
     }
   }
 
@@ -852,7 +1172,7 @@ function pruneCompletionNotices(notices, office) {
     const id = notice.agent?.id
     if (office.busy.has(id)) return false
     const outcome = office.outcomes.get(id)
-    return outcome !== undefined && outcome.ended === notice.ended && outcome.since === notice.since
+    return outcome !== undefined && sameOutcome(notice, outcome)
   })
   return next.length === notices.length ? notices : next
 }
@@ -954,66 +1274,84 @@ function createOfficeStore(sessionId, sessions, statusSource) {
   return { getSnapshot, subscribe }
 }
 
-    // ---- motion ----
-    function departure(previous, outcome) {
-  if (!previous) return null
-  if (outcome && (outcome.since === previous.activity.since || previous.activity.since === null)) {
-    if (outcome.ended === 'done') return 'cheer'
-    if (outcome.ended === 'failed') return 'fail'
-  }
-  return 'leave'
+    // ---- stage-model ----
+    /** 占位角色在逻辑舞台坐标里的基准尺寸；正式帧图按同一锚点等比替换。 */
+const ACTOR_FOOTPRINT = Object.freeze({ width: 88, height: 112 })
+
+/** 角色绘制深度：同一工位里桌子在角色前面约 0.68 格。 */
+function actorDepth(seat) {
+  return seat.cell.x + seat.cell.y + 0.02
 }
 
-function spriteAction(activityAction, transition) {
-  if (transition === 'leave') return 'work'
-  if (transition === 'cheer' || transition === 'fail') return transition
-  if (activityAction === 'preparing') return 'think'
-  return activityAction
+function deskDepth(seat) {
+  const { desk } = seat
+  return desk.x + desk.width / 2 + desk.y + desk.depth / 2
 }
 
-function nextTransition(action) {
-  return action === 'cheer' || action === 'fail' ? 'leave' : null
+function actorAnchor(seat, projection) {
+  return projectPoint({ x: seat.cell.x, y: seat.cell.y, z: 0 }, projection)
 }
 
-function entrancePlan(spriteX, spriteY, scale, frameWidth = 32, frameHeight = 32) {
-  const offsetX = (185 - spriteX - frameWidth / 2) * scale
-  const offsetY = (21 - spriteY - frameHeight / 2) * scale
-  const distance = Math.max(
-    Math.abs(185 - spriteX - frameWidth / 2),
-    Math.abs(21 - spriteY - frameHeight / 2),
-  )
+/** 入座/离场用屏幕空间位移，不做像素网格取整。 */
+function travelPlan(seat, manifest) {
+  const projection = manifest.stage.projection
+  const anchor = actorAnchor(seat, projection)
+  const door = projectPoint({ x: manifest.entrance.x, y: manifest.entrance.y, z: 0 }, projection)
+  const dx = door.x - anchor.x
+  const dy = door.y - anchor.y
+  const distance = Math.hypot(dx, dy)
   return {
-    offsetX,
-    offsetY,
-    duration: Math.max(320, Math.min(900, Math.round(distance * 6))),
-    steps: Math.max(1, Math.ceil(distance * scale / 4)),
+    dx,
+    dy,
+    distance,
+    duration: Math.round(Math.max(620, Math.min(1050, distance * 2))),
   }
 }
 
-function framePlan(info, frameWidth, scale, reduced = false) {
-  const stepCount = info.loop ? info.frames : Math.max(1, info.frames - 1)
-  return {
-    name: 'wp-frames-' + scale + '-' + info.frames + (info.loop ? '-loop' : '-once'),
-    offset: -stepCount * frameWidth * scale,
-    duration: stepCount / info.fps,
-    timing: 'steps(' + stepCount + ',end)',
-    iterations: info.loop ? 'infinite' : '1',
-    fill: info.loop ? 'none' : 'forwards',
-    animation: reduced ? 'none' :
-      'wp-frames-' + scale + '-' + info.frames + (info.loop ? '-loop' : '-once') + ' ' +
-      (stepCount / info.fps) + 's steps(' + stepCount + ',end) ' +
-      (info.loop ? 'infinite' : '1 forwards'),
+/** 连续缩放：贴合容器宽度，最大 1 倍，避免整数倍像素台阶。 */
+function fitStageScale(availableWidth, stageWidth) {
+  if (!Number.isFinite(availableWidth) || availableWidth <= 0 || !Number.isFinite(stageWidth) || stageWidth <= 0) return 1
+  return Math.min(1, Math.max(0.2, availableWidth / stageWidth))
+}
+
+function actorArtPath(manifest, species, action) {
+  const clip = manifest.actors?.[species]?.art?.clips?.[action]
+  return typeof clip === 'string' && clip !== '' ? clip : null
+}
+
+/**
+ * 画家算法：静态桌子与活动角色统一按世界深度升序排列。
+ * 有整幅背景美术时，桌面已经画进背景，不再生成占位桌子。
+ */
+function buildStageObjects(manifest, seatMap, items) {
+  const hasBackdrop = typeof manifest.stage.art?.backdrop === 'string' && manifest.stage.art.backdrop !== ''
+  const objects = []
+  let order = 0
+  for (const seat of manifest.seats) {
+    if (!hasBackdrop) {
+      objects.push({ kind: 'desk', key: 'desk:' + seat.id, seat, depth: deskDepth(seat), order: order++ })
+    }
+    const id = seatMap instanceof Map ? seatMap.get(seat.id) : seatMap?.[seat.id]
+    const item = id ? items.get(id) : null
+    if (item) {
+      objects.push({
+        kind: 'actor', key: 'actor:' + item.agent.id, seat, item,
+        depth: actorDepth(seat), order: order++,
+      })
+    }
   }
+  objects.sort((a, b) => a.depth - b.depth || a.order - b.order)
+  return objects
 }
 
     // ---- detail-card ----
     function createDetailComponents(React, MANIFEST, ASSET_IMAGES, formatDuration) {
   const h = React.createElement
-  const ACTIONS = MANIFEST.actions
-  const ANIMALS = MANIFEST.animals
-  const FRAME_W = MANIFEST.frame.width
-  const FRAME_H = MANIFEST.frame.height
   const img = path => ASSET_IMAGES[path] || ''
+  const FALLBACK_TONE = {
+    fur: '#b88b67', furLight: '#e0bea0', furDark: '#7e5b40',
+    belly: '#f5e6d6', accent: '#e07055', ink: '#3b2b24',
+  }
   const DC_TONE = {
     wait: 'var(--dsw-alias-state-warn-primary)',
     run: 'var(--dsw-alias-state-business-primary)',
@@ -1083,21 +1421,40 @@ function framePlan(info, frameWidth, scale, reduced = false) {
     return now
   }
 
-  function Portrait({ species, row }) {
-    const sheet = ANIMALS?.[species] ? img(ANIMALS[species].sheet) : ''
-    if (!sheet) return null
-    const scale = 2
+  function Portrait({ species, action }) {
+    const actor = MANIFEST.actors?.[species]
+    const tone = actor?.tone ?? FALLBACK_TONE
+    const clips = actor?.art?.clips
+    const path = clips?.[action] || clips?.think
+    const clip = path ? img(path) : ''
+    if (clip) {
+      return h('div', {
+        'aria-hidden': 'true',
+        style: {
+          flex: 'none', width: 60, height: 72, display: 'flex', alignItems: 'center',
+          justifyContent: 'center', borderRadius: 14, overflow: 'hidden',
+          background: 'var(--dsw-alias-bg-layer-1)',
+        },
+      }, h('img', {
+        src: clip, alt: '', draggable: false,
+        style: { width: '100%', height: '100%', objectFit: 'contain', display: 'block' },
+      }))
+    }
+    // 无人工作品时的非像素 2.5D 占位头像；按物种色板生成，不读取雪碧图。
     return h('div', {
-      'aria-hidden': 'true',
+      className: 'wp-portrait-fallback', 'aria-hidden': 'true',
       style: {
-        flex: 'none', width: FRAME_W * scale, height: FRAME_H * scale,
-        backgroundImage: `url(${sheet})`,
-        backgroundSize: `${6 * FRAME_W * scale}px ${9 * FRAME_H * scale}px`,
-        backgroundPosition: `0 ${-row * FRAME_H * scale}px`,
-        backgroundRepeat: 'no-repeat', imageRendering: 'pixelated', borderRadius: 6,
-        backgroundColor: 'var(--dsw-alias-bg-layer-1)',
+        flex: 'none', position: 'relative', width: 56, height: 64, borderRadius: 20,
+        overflow: 'hidden', background: `radial-gradient(circle at 35% 24%, ${tone.furLight}, ${tone.fur} 62%, ${tone.furDark})`,
+        boxShadow: 'inset -4px -6px 10px rgba(55, 32, 18, 0.15), inset 3px 3px 6px rgba(255, 255, 255, 0.25)',
       },
-    })
+    },
+    h('span', { style: { position: 'absolute', left: 7, top: 5, width: 14, height: 14, borderRadius: '50%', background: tone.furDark } }),
+    h('span', { style: { position: 'absolute', right: 7, top: 5, width: 14, height: 14, borderRadius: '50%', background: tone.furDark } }),
+    h('span', { style: { position: 'absolute', left: 16, top: 27, width: 5, height: 7, borderRadius: '50%', background: tone.ink } }),
+    h('span', { style: { position: 'absolute', right: 16, top: 27, width: 5, height: 7, borderRadius: '50%', background: tone.ink } }),
+    h('span', { style: { position: 'absolute', left: 20, top: 38, width: 16, height: 11, borderRadius: '50%', background: tone.belly, opacity: 0.9 } }),
+    h('span', { style: { position: 'absolute', left: '50%', bottom: 5, transform: 'translateX(-50%)', width: 38, height: 10, borderRadius: 7, background: tone.accent, boxShadow: 'inset 0 -3px 4px rgba(60, 25, 20, 0.18)' } }))
   }
 
   const dcButton = primary => ({
@@ -1142,7 +1499,7 @@ function framePlan(info, frameWidth, scale, reduced = false) {
     const now = useNow(running && visible === true && Number.isFinite(activity?.since))
     const status = statusOf(activity)
     const name = agentName(agent, t)
-    const actionRow = seat && typeof ACTIONS === 'object' && ACTIONS?.[running ? activity.action : 'think']
+    const portraitAction = running ? activity.action : (activity?.waiting ? 'wait' : 'think')
     const rows = [h('div', { key: 'status', style: { display: 'flex', alignItems: 'center', gap: 6 } },
       h('span', {
         'aria-hidden': 'true',
@@ -1179,7 +1536,7 @@ function framePlan(info, frameWidth, scale, reduced = false) {
       },
     },
     h('div', { style: { display: 'flex', gap: 10, alignItems: 'center' } },
-      seat ? h(Portrait, { species: seat.species, row: actionRow ? actionRow.row : 0 }) : null,
+      seat ? h(Portrait, { species: seat.species, action: portraitAction }) : null,
       h('div', { style: { minWidth: 0, flex: 1 } },
         h('div', {
           id: titleId,
@@ -1241,15 +1598,28 @@ function framePlan(info, frameWidth, scale, reduced = false) {
   const NS = 'workPets'
   const PLUGIN_ID = 'dsh-work-pets'
   const TAB_KIND = 'work-pets-office'
-  const SCENE_W = MANIFEST.scene.width
-  const SCENE_H = MANIFEST.scene.height
-  const SEATS = MANIFEST.scene.seats
-  const ACTIONS = MANIFEST.actions
-  const ANIMALS = MANIFEST.animals
-  const FRAME_W = MANIFEST.frame.width
-  const FRAME_H = MANIFEST.frame.height
-  const TRANSITION_FALLBACK_MS = 2600
-  const REDUCED_TRANSITION_MS = 850
+  const STAGE = MANIFEST.stage
+  const PROJECTION = STAGE.projection
+  const SCENE_W = STAGE.width
+  const SCENE_H = STAGE.height
+  const SEATS = MANIFEST.seats
+  const ZONES = MANIFEST.zones
+  const ACTORS = MANIFEST.actors
+  const ENTRANCE = MANIFEST.entrance
+  const TRANSITION_FALLBACK_MS = 2400
+  const REDUCED_TRANSITION_MS = 480
+  const SEAT_ORDER = new Map(SEATS.map((seat, index) => [seat.id, index]))
+  const FALLBACK_TONE = {
+    fur: '#b88b67', furLight: '#e0bea0', furDark: '#7e5b40',
+    belly: '#f5e6d6', accent: '#e07055', ink: '#3b2b24',
+  }
+  const ZONE_TONES = {
+    office: { fill: '#fae4cc', stroke: '#d6b38c', ink: '#8c6748' },
+    tea: { fill: '#d2e9dd', stroke: '#91bfa8', ink: '#4d7765' },
+    fitness: { fill: '#dbe4f2', stroke: '#a5b8d8', ink: '#566b8e' },
+    rest: { fill: '#f5dcd5', stroke: '#d9a79b', ink: '#916159' },
+    entrance: { fill: '#f8e4d2', stroke: '#d7a680', ink: '#8a6047' },
+  }
   const { agentName, DetailCard, OverflowList } = createDetailComponents(
     React, MANIFEST, ASSET_IMAGES, formatDuration,
   )
@@ -1259,7 +1629,93 @@ function framePlan(info, frameWidth, scale, reduced = false) {
   }
   let officeController
 
-  function img(path) { return ASSET_IMAGES[path] || '' }
+  function img(path) { return path ? (ASSET_IMAGES[path] || '') : '' }
+  function stagePoint(x, y, z = 0) { return projectPoint({ x, y, z }, PROJECTION) }
+  function stageQuad(rect, z = 0) { return projectRect(rect, PROJECTION, z) }
+  function points(quad, digits = 1) { return polygonPoints(quad, digits) }
+
+  const OFFICE_CSS = `
+.wp-office-scene{color-scheme:light}
+.wp-office-scene:focus,.wp-detail-card:focus{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
+.wp-stage-host{position:relative;width:100%;margin:0 auto}
+.wp-stage-frame{position:absolute;inset:0;border-radius:20px;overflow:hidden;border:1px solid rgba(130,101,74,.18);background:linear-gradient(155deg,#fbf6ef 0%,#f2e7da 55%,#e9dccb 100%);box-shadow:0 16px 38px rgba(86,59,37,.14),0 2px 6px rgba(86,59,37,.08)}
+.wp-stage-art{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block;pointer-events:none;user-select:none}
+.wp-backdrop-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.wp-stage-layer{position:absolute;inset:0;pointer-events:none}
+.wp-world-item{position:absolute;inset:0;pointer-events:none}
+.wp-desk-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block}
+.wp-zone-chip{position:absolute;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:999px;background:rgba(255,251,246,.86);border:1px solid rgba(120,90,62,.13);box-shadow:0 2px 8px rgba(72,49,31,.08);color:#6d5846;font-size:11px;font-weight:600;line-height:16px;letter-spacing:.02em;white-space:nowrap;pointer-events:none;transform:translateY(-50%)}
+.wp-zone-dot{width:6px;height:6px;border-radius:50%;display:inline-block}
+.wp-actor-button{position:absolute;background:transparent;border:0;padding:0;margin:0;border-radius:22px;cursor:pointer;font:inherit;color:inherit;pointer-events:auto;-webkit-tap-highlight-color:transparent}
+.wp-actor-button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
+.wp-actor-button:hover .wp-actor-visual,.wp-actor-button[data-selected=true] .wp-actor-visual{filter:drop-shadow(0 6px 8px rgba(86,55,34,.28)) brightness(1.03)}
+.wp-actor-button[data-selected=true]{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px;background:rgba(255,255,255,.16)}
+.wp-actor-visual{position:absolute;left:50%;width:0;height:0;transform-origin:0 0;pointer-events:none;transition:filter 160ms ease}
+.wp-actor-travel{position:absolute;left:0;bottom:0;width:0;height:0;transform-origin:0 0;animation-play-state:var(--wp-play,running)}
+.wp-actor-art{position:absolute;left:-43px;bottom:0;width:86px;height:110px;object-fit:contain;object-position:center bottom;display:block;pointer-events:none;user-select:none}
+.wp-actor-label{position:absolute;left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:5px;max-width:148px;padding:2px 8px;border-radius:999px;background:rgba(255,252,247,.94);border:1px solid rgba(108,80,56,.14);box-shadow:0 2px 7px rgba(66,44,28,.13);color:#4f3c2e;font-size:11px;font-weight:600;line-height:16px;white-space:nowrap;pointer-events:none}
+.wp-actor-label-text{overflow:hidden;text-overflow:ellipsis}
+.wp-actor-state{width:6px;height:6px;border-radius:50%;flex:none}
+.wp-clay{position:absolute;left:-44px;bottom:0;display:block;width:88px;height:112px;pointer-events:none;filter:drop-shadow(0 4px 5px rgba(80,52,32,.16))}
+.wp-clay-shadow{position:absolute;left:13px;bottom:-2px;width:62px;height:16px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(74,50,32,.32),rgba(74,50,32,0) 70%);z-index:0}
+.wp-clay-body{position:absolute;left:18px;bottom:8px;width:52px;height:58px;border-radius:48% 48% 42% 42% / 42% 42% 58% 58%;background:radial-gradient(circle at 36% 24%,var(--wp-fur-light),var(--wp-fur) 58%,var(--wp-fur-dark));box-shadow:inset -5px -7px 10px rgba(50,30,18,.15),inset 4px 4px 8px rgba(255,255,255,.22);z-index:1}
+.wp-clay-belly{position:absolute;left:15px;bottom:7px;width:22px;height:31px;border-radius:50%;background:var(--wp-belly);opacity:.88}
+.wp-clay-head{position:absolute;left:7px;bottom:48px;width:74px;height:58px;border-radius:50% 50% 46% 46% / 52% 52% 48% 48%;background:radial-gradient(circle at 36% 24%,var(--wp-fur-light),var(--wp-fur) 65%,var(--wp-fur-dark));box-shadow:inset -6px -8px 10px rgba(50,30,18,.12),inset 4px 4px 8px rgba(255,255,255,.26);z-index:2}
+.wp-clay-ear{position:absolute;top:-5px;width:20px;height:22px;border-radius:50%;background:var(--wp-fur-dark);box-shadow:inset 0 2px 4px rgba(255,255,255,.2)}
+.wp-clay-ear-a{left:6px}.wp-clay-ear-b{right:6px}
+.wp-clay-eye{position:absolute;top:26px;width:6px;height:8px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 14%,var(--wp-ink) 20%);z-index:2;animation:wp-blink 5.6s ease-in-out infinite}
+.wp-clay-eye-a{left:18px}.wp-clay-eye-b{right:18px}
+.wp-clay-muzzle{position:absolute;left:22px;bottom:8px;width:30px;height:19px;border-radius:50%;background:var(--wp-belly);opacity:.96;z-index:1}
+.wp-clay-nose{position:absolute;left:10px;top:4px;width:10px;height:6px;border-radius:50%;background:var(--wp-ink);opacity:.82}
+.wp-clay-cheek{position:absolute;bottom:17px;width:10px;height:6px;border-radius:50%;background:rgba(226,112,92,.36);z-index:2}
+.wp-clay-cheek-a{left:6px}.wp-clay-cheek-b{right:6px}
+.wp-clay-scarf{position:absolute;left:15px;bottom:44px;width:58px;height:13px;border-radius:8px;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 40%),var(--wp-accent);box-shadow:inset 0 -3px 4px rgba(65,28,20,.2),0 2px 3px rgba(65,38,22,.18);z-index:3}
+.wp-clay-scarf::after{content:'';position:absolute;right:5px;bottom:-10px;width:10px;height:16px;border-radius:4px;background:var(--wp-accent);transform:rotate(-8deg);box-shadow:inset -2px -2px 3px rgba(65,28,20,.18)}
+.wp-clay-paw{position:absolute;bottom:24px;width:15px;height:11px;border-radius:50%;background:var(--wp-fur-dark);z-index:3}
+.wp-clay-paw-a{left:12px}.wp-clay-paw-b{right:12px}
+.wp-clay-prop{display:none;position:absolute;left:19px;bottom:31px;width:50px;height:26px;border-radius:6px;border:2px solid #d9c2a8;background:linear-gradient(90deg,#fff9ee 0 48%,#d9c8b4 49% 51%,#fff9ee 52% 100%);box-shadow:0 3px 5px rgba(70,45,25,.16);z-index:4;transform:rotate(-2deg)}
+.wp-clay-bubble{display:none;position:absolute;right:-2px;top:-6px;min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:12px;border:2px solid #fff8ef;background:#ee8a3c;color:#fff;font-size:14px;font-weight:800;line-height:18px;text-align:center;box-shadow:0 3px 6px rgba(84,45,20,.22);z-index:5}
+.wp-clay[data-species="fox"] .wp-clay-ear{border-radius:5px 70% 5px 70%;transform:rotate(42deg);top:-2px;width:22px;height:24px}
+.wp-clay[data-species="owl"] .wp-clay-ear{width:24px;height:24px;top:-7px}
+.wp-clay[data-species="frog"] .wp-clay-ear{width:16px;height:16px;top:-5px;background:var(--wp-fur)}
+.wp-clay[data-species="duck"] .wp-clay-ear{width:14px;height:14px;top:0}
+.wp-clay[data-action="think"] .wp-clay-head{animation:wp-think 2.4s ease-in-out infinite}
+.wp-clay[data-action="think"] .wp-clay-bubble{display:block;background:#fffaf0;color:#8a6a52;border-color:#ead8c4;animation:wp-bubble 2.2s ease-in-out infinite}
+.wp-clay[data-action="wait"] .wp-clay-bubble{display:block;animation:wp-bubble 1.25s ease-in-out infinite}
+.wp-clay[data-action="wait"] .wp-clay-head{animation:wp-wait-head 1.6s ease-in-out infinite}
+.wp-clay[data-action="read"] .wp-clay-prop{display:block}
+.wp-clay[data-action="read"] .wp-clay-head{animation:wp-read 2.8s ease-in-out infinite}
+.wp-clay[data-action="write"] .wp-clay-paw-a,.wp-clay[data-action="terminal"] .wp-clay-paw-a{animation:wp-type 360ms ease-in-out infinite alternate}
+.wp-clay[data-action="write"] .wp-clay-paw-b,.wp-clay[data-action="terminal"] .wp-clay-paw-b{animation:wp-type 360ms ease-in-out 180ms infinite alternate}
+.wp-clay[data-action="write"] .wp-clay-head,.wp-clay[data-action="terminal"] .wp-clay-head{animation:wp-nod 1.2s ease-in-out infinite}
+.wp-clay[data-action="net"] .wp-clay-head{animation:wp-net 1.8s ease-in-out infinite}
+.wp-clay[data-action="work"] .wp-clay-body{animation:wp-bob 1.8s ease-in-out infinite}
+.wp-clay[data-action="cheer"] .wp-clay-head{animation:wp-cheer-head .56s ease-out 1 both}
+.wp-clay[data-action="fail"] .wp-clay-head{animation:wp-fail-head .56s ease-out 1 both}
+.wp-clay[data-action="fail"] .wp-clay-body{filter:saturate(.86)}
+.wp-clay,.wp-clay *,.wp-actor-travel{animation-play-state:var(--wp-play,running)}
+.wp-door:hover,.wp-overflow-button:hover,.wp-session-button:hover,.wp-session-button:focus-visible,.wp-start-button:hover{background:var(--dsw-alias-bg-hover)!important}
+.wp-door:focus-visible,.wp-overflow-button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
+.wp-door[aria-pressed=true]{background:var(--dsw-alias-bg-hover)!important;color:var(--dsw-alias-state-business-primary)!important}
+.wp-session-button:hover{filter:brightness(.98)}
+@keyframes wp-enter{0%{opacity:0;transform:translate3d(var(--wp-travel-x),var(--wp-travel-y),0) scale(.74)}12%{opacity:1}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes wp-leave{0%{opacity:1;transform:translate3d(0,0,0) scale(1)}82%{opacity:.55}100%{opacity:0;transform:translate3d(var(--wp-travel-x),var(--wp-travel-y),0) scale(.76)}}
+@keyframes wp-cheer{0%,100%{transform:translateY(0)}32%{transform:translateY(-13px)}58%{transform:translateY(2px) scaleY(.96)}78%{transform:translateY(-4px)}}
+@keyframes wp-fail{0%,100%{transform:translateY(0) rotate(0)}42%{transform:translateY(5px) rotate(-2deg)}72%{transform:translateY(2px) rotate(1deg)}}
+@keyframes wp-think{0%,100%{transform:rotate(0) translateY(0)}50%{transform:rotate(-3deg) translateY(-1px)}}
+@keyframes wp-wait-head{0%,100%{transform:rotate(0)}50%{transform:rotate(3deg)}}
+@keyframes wp-read{0%,100%{transform:translateY(0)}50%{transform:translateY(1.5px)}}
+@keyframes wp-nod{0%,100%{transform:translateY(0)}50%{transform:translateY(1.6px)}}
+@keyframes wp-type{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+@keyframes wp-net{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+@keyframes wp-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes wp-bubble{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-2px) scale(1.06)}}
+@keyframes wp-blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.12)}}
+@keyframes wp-cheer-head{0%,100%{transform:translateY(0) rotate(0)}45%{transform:translateY(-4px) rotate(3deg)}}
+@keyframes wp-fail-head{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(4px) rotate(-4deg)}}
+@media(pointer:coarse){.wp-door{min-width:44px!important;min-height:44px!important}}
+@media(prefers-reduced-motion:reduce){.wp-clay,.wp-clay *,.wp-actor-travel{animation:none!important}.wp-actor-visual{transition:none!important}.wp-door{transition:none!important}}
+`
 
   function useSnapshot(store) {
     const subscribe = React.useCallback(listener => store.subscribe(listener), [store])
@@ -1268,25 +1724,7 @@ function framePlan(info, frameWidth, scale, reduced = false) {
   }
 
   function OfficeStyles() {
-    const keyframes = [1, 2, 3].map(scale => Object.values(ACTIONS).map(info => {
-      const frame = framePlan(info, FRAME_W, scale)
-      return `@keyframes ${frame.name}{to{background-position-x:${frame.offset}px}}`
-    }).join('')).join('')
-    return h('style', null, keyframes +
-      '@keyframes wp-enter{from{opacity:0;transform:translate(var(--wp-enter-x),var(--wp-enter-y))}to{opacity:1;transform:translate(0,0)}}' +
-      '@keyframes wp-leave{from{opacity:1;transform:translate(0,0)}to{opacity:0;transform:translate(var(--wp-leave-x),var(--wp-leave-y))}}' +
-      '@keyframes wp-cheer{40%{transform:translateY(-5px)}70%{transform:translateY(1px)}to{transform:translateY(0)}}' +
-      '@keyframes wp-fail{40%{transform:translateY(2px) rotate(2deg)}to{transform:translateY(0)}}' +
-       '.wp-seat-button{border-radius:6px}' +
-       '.wp-seat-button:focus-visible,.wp-door:focus-visible,.wp-overflow-button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}' +
-       '.wp-seat-button:hover,.wp-seat-button[data-selected=true]{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px;background:var(--dsw-alias-bg-hover)!important}' +
-       '.wp-detail-card:focus,.wp-office-scene:focus{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}' +
-       '.wp-door:hover,.wp-overflow-button:hover{background:var(--dsw-alias-bg-hover)!important}' +
-       '.wp-session-button:hover,.wp-session-button:focus-visible{background:var(--dsw-alias-bg-hover)!important}' +
-       '.wp-door[aria-pressed=true]{background:var(--dsw-alias-bg-hover)!important;color:var(--dsw-alias-state-business-primary)!important}' +
-       '@media(pointer:coarse){.wp-door{min-width:44px!important;min-height:44px!important}}' +
-      '@media(prefers-reduced-motion:reduce){.wp-frame{animation:none!important}.wp-door{transition:none!important}}' +
-      officeTooltip.CSS)
+    return h('style', null, OFFICE_CSS + officeTooltip.CSS)
   }
 
   function useMotion() {
@@ -1357,90 +1795,445 @@ function framePlan(info, frameWidth, scale, reduced = false) {
         })))))
   }
 
-  function SpriteAnimation(props) {
-    const { action, species, spriteX, spriteY, scale, motion, transition, transitionDelay,
-      onTransitionEnd, visible } = props
-    const sheet = ANIMALS[species] ? img(ANIMALS[species].sheet) : ''
-    const info = ACTIONS[action]
-    if (!sheet || !info) return null
-    const animation = []
-    const travel = transition === 'enter' || transition === 'leave'
-      ? entrancePlan(spriteX, spriteY, scale, FRAME_W, FRAME_H) : null
-    if (!motion.reduced) {
-      const frame = framePlan(info, FRAME_W, scale)
-      animation.push(frame.animation)
-      if (transition === 'enter' || transition === 'leave') {
-        animation.push('wp-' + transition + ' ' + travel.duration + 'ms steps(' +
-          travel.steps + ',end) ' + transitionDelay + 'ms both')
-      } else if (transition) {
-        animation.push('wp-' + transition + ' ' + (frame.duration * 1000) + 'ms ease-out both')
-      }
-    }
+  function FallbackFigure(props) {
+    const { species, tone, action } = props
+    const bubble = action === 'wait' ? '!' : action === 'think' ? '…' : ''
     const style = {
-      position: 'absolute', left: spriteX * scale, top: spriteY * scale,
-      width: FRAME_W * scale, height: FRAME_H * scale,
-      backgroundImage: 'url(' + sheet + ')',
-      backgroundSize: (6 * FRAME_W * scale) + 'px ' + (9 * FRAME_H * scale) + 'px',
-      backgroundPosition: '0 ' + (-info.row * FRAME_H * scale) + 'px',
-      backgroundRepeat: 'no-repeat', imageRendering: 'pixelated',
-      pointerEvents: 'none', animation: animation.join(', ') || 'none',
-      animationPlayState: motion.pageVisible && visible ? 'running' : 'paused',
-      '--wp-enter-x': (travel?.offsetX ?? 0) + 'px',
-      '--wp-enter-y': (travel?.offsetY ?? 0) + 'px',
-      '--wp-leave-x': (travel?.offsetX ?? 0) + 'px',
-      '--wp-leave-y': (travel?.offsetY ?? 0) + 'px',
-      willChange: transition ? 'transform, opacity' : undefined,
+      '--wp-fur': tone.fur, '--wp-fur-light': tone.furLight, '--wp-fur-dark': tone.furDark,
+      '--wp-belly': tone.belly, '--wp-accent': tone.accent, '--wp-ink': tone.ink,
     }
-    return h('div', {
-      className: 'wp-frame', style, 'aria-hidden': 'true',
-      onAnimationEnd: transition ? event => {
-        if (event.animationName === 'wp-' + transition) onTransitionEnd()
-      } : undefined,
-    })
+    return h('span', {
+      className: 'wp-clay', 'data-species': species, 'data-action': action,
+      style, 'aria-hidden': 'true',
+    },
+    h('span', { className: 'wp-clay-shadow' }),
+    h('span', { className: 'wp-clay-body' }, h('span', { className: 'wp-clay-belly' })),
+    h('span', { className: 'wp-clay-head' },
+      h('span', { className: 'wp-clay-ear wp-clay-ear-a' }),
+      h('span', { className: 'wp-clay-ear wp-clay-ear-b' }),
+      h('span', { className: 'wp-clay-eye wp-clay-eye-a' }),
+      h('span', { className: 'wp-clay-eye wp-clay-eye-b' }),
+      h('span', { className: 'wp-clay-cheek wp-clay-cheek-a' }),
+      h('span', { className: 'wp-clay-cheek wp-clay-cheek-b' }),
+      h('span', { className: 'wp-clay-muzzle' }, h('span', { className: 'wp-clay-nose' }))),
+    h('span', { className: 'wp-clay-scarf' }),
+    h('span', { className: 'wp-clay-paw wp-clay-paw-a' }),
+    h('span', { className: 'wp-clay-paw wp-clay-paw-b' }),
+    h('span', { className: 'wp-clay-prop' }),
+    bubble ? h('span', { className: 'wp-clay-bubble' }, bubble) : null)
   }
 
-  function Seat(props) {
-    const { seat, item, scale, t, select, selected, onTransitionEnd, visible, motion, arrivalDelay } = props
-    const children = [h('img', {
-      key: 'desk', src: img(item ? seat.desk.on : seat.desk.off), alt: '',
+  function ActorNode(props) {
+    const { object, scale, t, select, selected, onTransitionEnd, visible, motion, arrivalDelay } = props
+    const { seat, item } = object
+    const transition = item.transition
+    const action = actorAction(item.activity.action, transition)
+    const actionKey = item.activity.action === 'leave' ? 'leaving' : item.activity.action
+    const name = agentName(item.agent, t)
+    const label = name + ' — ' + t(actionKey)
+    const tone = ACTORS[seat.species]?.tone ?? FALLBACK_TONE
+    const anchor = actorAnchor(seat, PROJECTION)
+    const travel = travelPlan(seat, MANIFEST)
+    const delay = transition === 'enter' ? arrivalDelay : 0
+    const plan = transitionPlan(transition, motion.reduced, delay)
+    const playState = motion.pageVisible && visible ? 'running' : 'paused'
+    const clipRef = actorArtPath(MANIFEST, seat.species, action)
+    const clip = img(clipRef)
+    const buttonWidth = Math.max(56, 96 * scale)
+    const actorHeight = 112 * scale
+    const groundInset = Math.max(2, 4 * scale)
+    const buttonHeight = Math.max(78, actorHeight + 34)
+    // 窄栏缩放很小时，名字胶囊会互相压住；只保留等待/选中者的标签，完整名称仍在 aria-label 与 Tooltip 里。
+    const showLabel = scale >= 0.48 || item.activity.waiting || selected
+    const statusColor = item.activity.waiting ? '#e98a36'
+      : transition === 'cheer' ? '#3d9d6d'
+        : transition === 'fail' ? '#d6534a'
+          : tone.accent
+    const children = []
+    children.push(h(OfficeTooltip, {
+      key: 'button', label, side: 'top', align: 'center', delayMs: 250, maxWidth: 260,
+    }, h('button', {
+      className: 'wp-actor-button', type: 'button',
+      onClick: event => select(item.agent.id, event.currentTarget),
+      'aria-label': label, 'data-selected': selected ? 'true' : undefined,
+      'data-action': action,
       style: {
-        position: 'absolute', left: seat.desk.x * scale, top: seat.desk.y * scale,
-        width: seat.desk.width * scale, height: seat.desk.height * scale,
-        imageRendering: 'pixelated', pointerEvents: 'none',
+        left: anchor.x * scale - buttonWidth / 2,
+        top: anchor.y * scale - (buttonHeight - groundInset),
+        width: buttonWidth, height: buttonHeight,
+        '--wp-play': playState,
       },
-    })]
-    if (item) {
-      const transition = item.transition
-      const action = spriteAction(item.activity.action, transition)
-      const actionKey = item.activity.action === 'leave' ? 'leaving' : item.activity.action
-      children.push(h(SpriteAnimation, {
-        key: 'sprite', action, species: seat.species, spriteX: seat.sprite.x,
-        spriteY: seat.sprite.y, scale, motion, visible, transition,
-        transitionDelay: transition === 'enter' ? arrivalDelay : 0,
-        onTransitionEnd: () => onTransitionEnd(item.agent.id, transition),
-      }))
-      const label = agentName(item.agent, t) + ' — ' + t(actionKey)
-      children.push(h(OfficeTooltip, {
-        key: 'button', label, side: 'top', align: 'center', delayMs: 250, maxWidth: 260,
-      }, h('button', {
-        className: 'wp-seat-button', type: 'button',
-        onClick: event => select(item.agent.id, event.currentTarget),
-        'aria-label': label, 'data-selected': selected ? 'true' : undefined,
-        style: {
-          position: 'absolute', left: seat.x * scale, top: seat.y * scale,
-          width: seat.width * scale, height: seat.height * scale,
-          background: 'transparent', border: 0, cursor: 'pointer', padding: 0,
-        },
-      }, h('span', { style: srOnly }, label),
-      item.activity.waiting ? h('span', {
-        'aria-hidden': 'true',
-        style: {
-          position: 'absolute', right: 4 * scale, top: 2 * scale, fontWeight: 700,
-          fontSize: 14 * scale, lineHeight: 1, color: 'var(--dsw-alias-state-warn-primary)',
-        },
-      }, '!') : null)))
+    },
+    h('span', { style: srOnly }, label),
+    showLabel ? h('span', {
+      className: 'wp-actor-label',
+      style: { bottom: groundInset + actorHeight + 5 },
+    },
+    h('span', { className: 'wp-actor-state', style: { background: statusColor } }),
+    h('span', { className: 'wp-actor-label-text' }, name)) : null,
+    h('span', {
+      className: 'wp-actor-visual',
+      style: { bottom: groundInset, transform: 'scale(' + scale + ')' },
+    }, h('span', {
+      className: 'wp-actor-travel',
+      style: {
+        '--wp-travel-x': travel.dx.toFixed(2) + 'px',
+        '--wp-travel-y': travel.dy.toFixed(2) + 'px',
+        animation: plan.animation,
+      },
+      onAnimationEnd: plan.name ? event => {
+        if (event.target === event.currentTarget && event.animationName === plan.name) {
+          onTransitionEnd(item.agent.id, transition)
+        }
+      } : undefined,
+    }, clip
+      ? h('img', { className: 'wp-actor-art', src: clip, alt: '', draggable: false })
+      : h(FallbackFigure, { species: seat.species, tone, action }))))))
+    return h('div', { className: 'wp-world-item', 'data-object': object.key }, children)
+  }
+
+  function IsoBox(props) {
+    const { rect, z = 0, height, top: topColor, front, side, stroke = 'rgba(92,65,42,.2)' } = props
+    const base = stageQuad(rect, z)
+    const top = stageQuad(rect, z + height)
+    return h(React.Fragment, null,
+      h('polygon', { points: points([base[1], top[1], top[2], base[2]]), fill: side }),
+      h('polygon', { points: points([base[3], top[3], top[2], base[2]]), fill: front }),
+      h('polygon', { points: points(top), fill: topColor, stroke, strokeWidth: 1, strokeLinejoin: 'round' }))
+  }
+
+  function DeskNode(props) {
+    const { seat, occupied } = props
+    const d = seat.desk
+    const tone = ACTORS[seat.species]?.tone ?? FALLBACK_TONE
+    const z = d.height
+    const base = stageQuad(d, 0)
+    const top = stageQuad(d, z)
+    const center = stagePoint(d.x + d.width / 2, d.y + d.depth / 2, 0)
+    const yFace = d.y + d.depth + 0.004
+    const mat = stageQuad({
+      x: d.x + d.width * 0.23, y: d.y + d.depth * 0.22,
+      width: d.width * 0.5, depth: d.depth * 0.44,
+    }, z + 0.004)
+    const mon = {
+      x: d.x + d.width * 0.65, y: d.y + d.depth * 0.24,
+      width: d.width * 0.24, depth: d.depth * 0.23,
     }
-    return h(React.Fragment, null, children)
+    const monHeight = 0.4
+    const monBase = stageQuad(mon, z)
+    const monTop = stageQuad(mon, z + monHeight)
+    const monFaceY = mon.y + mon.depth + 0.008
+    const screen = [
+      stagePoint(mon.x + 0.055, monFaceY, z + 0.1),
+      stagePoint(mon.x + mon.width - 0.055, monFaceY, z + 0.1),
+      stagePoint(mon.x + mon.width - 0.055, monFaceY, z + monHeight - 0.075),
+      stagePoint(mon.x + 0.055, monFaceY, z + monHeight - 0.075),
+    ]
+    const frontFace = [base[3], top[3], top[2], base[2]]
+    const sideFace = [base[1], top[1], top[2], base[2]]
+    const cx = d.x + d.width / 2
+    const badge = [
+      stagePoint(cx, yFace + 0.004, z * 0.74),
+      stagePoint(cx + 0.18, yFace + 0.004, z * 0.55),
+      stagePoint(cx, yFace + 0.004, z * 0.36),
+      stagePoint(cx - 0.18, yFace + 0.004, z * 0.55),
+    ]
+    const badgeCore = [
+      stagePoint(cx, yFace + 0.008, z * 0.66),
+      stagePoint(cx + 0.085, yFace + 0.008, z * 0.55),
+      stagePoint(cx, yFace + 0.008, z * 0.44),
+      stagePoint(cx - 0.085, yFace + 0.008, z * 0.55),
+    ]
+    return h('div', { className: 'wp-world-item', 'aria-hidden': 'true' },
+      h('svg', {
+        className: 'wp-desk-svg', viewBox: '0 0 ' + SCENE_W + ' ' + SCENE_H,
+        preserveAspectRatio: 'none', focusable: 'false',
+      },
+      h('ellipse', {
+        cx: center.x, cy: center.y + 2, rx: 61, ry: 9,
+        fill: 'rgba(70,46,29,.16)',
+      }),
+      h('polygon', { points: points(frontFace), fill: '#d6b38c' }),
+      h('polygon', { points: points(sideFace), fill: '#c49f78' }),
+      h('polygon', {
+        points: points(top), fill: '#f2d8b8',
+        stroke: 'rgba(112,76,46,.24)', strokeWidth: 1, strokeLinejoin: 'round',
+      }),
+      h('polyline', {
+        points: points([top[0], top[1], top[2]]), fill: 'none',
+        stroke: 'rgba(255,248,235,.68)', strokeWidth: 1.2, strokeLinecap: 'round',
+      }),
+      h('line', {
+        x1: stagePoint(d.x + 0.18, yFace, z * 0.58).x, y1: stagePoint(d.x + 0.18, yFace, z * 0.58).y,
+        x2: stagePoint(d.x + d.width * 0.46, yFace, z * 0.58).x, y2: stagePoint(d.x + d.width * 0.46, yFace, z * 0.58).y,
+        stroke: 'rgba(105,72,44,.28)', strokeWidth: 1.2, strokeLinecap: 'round',
+      }),
+      h('polygon', { points: points(mat), fill: 'rgba(255,251,245,.52)', stroke: 'rgba(132,96,63,.14)', strokeWidth: 1 }),
+      h('polygon', { points: points([monBase[3], monTop[3], monTop[2], monBase[2]]), fill: '#2f3944' }),
+      h('polygon', { points: points([monBase[1], monTop[1], monTop[2], monBase[2]]), fill: '#3b4855' }),
+      h('polygon', { points: points(monTop), fill: '#566675', stroke: 'rgba(27,35,43,.28)', strokeWidth: 1 }),
+      h('polygon', {
+        points: points(screen), fill: occupied ? tone.accent : '#8a9299',
+        opacity: occupied ? 0.94 : 0.7,
+      }),
+      occupied ? h('ellipse', {
+        cx: center.x + 12, cy: center.y - 3, rx: 24, ry: 7,
+        fill: tone.accent, opacity: 0.14,
+      }) : null,
+      occupied ? h('line', {
+        x1: screen[0].x + 2, y1: screen[0].y - 2.4, x2: screen[1].x - 4, y2: screen[1].y - 2.4,
+        stroke: 'rgba(255,255,255,.55)', strokeWidth: 1.3, strokeLinecap: 'round',
+      }) : null,
+      seat.role === 'main'
+        ? h(React.Fragment, null,
+          h('polygon', { points: points(badge), fill: '#e6b35a', stroke: '#b27a2d', strokeWidth: 0.9 }),
+          h('polygon', { points: points(badgeCore), fill: '#fff0c8' }))
+        : null))
+  }
+
+  function PlantShape(props) {
+    const { x, y, size = 1 } = props
+    const at = stagePoint(x, y, 0)
+    const s = size
+    return h('g', { transform: 'translate(' + at.x.toFixed(1) + ' ' + at.y.toFixed(1) + ')' },
+      h('ellipse', { cx: 0, cy: 1, rx: 25 * s, ry: 8 * s, fill: 'rgba(70,48,30,.16)' }),
+      h('path', {
+        d: 'M ' + (-17 * s) + ' ' + (-2 * s) + ' L ' + (17 * s) + ' ' + (-2 * s) +
+          ' L ' + (13 * s) + ' ' + (-35 * s) + ' L ' + (-13 * s) + ' ' + (-35 * s) + ' Z',
+        fill: '#c68262', stroke: '#aa694d', strokeWidth: 1,
+      }),
+      h('ellipse', {
+        cx: -16 * s, cy: -50 * s, rx: 21 * s, ry: 13 * s, fill: '#7fa889',
+        transform: 'rotate(-32 ' + (-16 * s) + ' ' + (-50 * s) + ')',
+      }),
+      h('ellipse', {
+        cx: 16 * s, cy: -48 * s, rx: 21 * s, ry: 13 * s, fill: '#6d987d',
+        transform: 'rotate(30 ' + (16 * s) + ' ' + (-48 * s) + ')',
+      }),
+      h('ellipse', {
+        cx: 0, cy: -64 * s, rx: 17 * s, ry: 22 * s, fill: '#8db698',
+        transform: 'rotate(-6 0 ' + (-64 * s) + ')',
+      }),
+      h('ellipse', {
+        cx: -5 * s, cy: -66 * s, rx: 7 * s, ry: 13 * s, fill: 'rgba(255,255,255,.16)',
+        transform: 'rotate(-12 ' + (-5 * s) + ' ' + (-66 * s) + ')',
+      }))
+  }
+
+  function WallWindow(props) {
+    const { x0, x1, z0 = 0.82, z1 = 1.5 } = props
+    const frame = [stagePoint(x0, 0, z0), stagePoint(x1, 0, z0), stagePoint(x1, 0, z1), stagePoint(x0, 0, z1)]
+    const gx0 = x0 + 0.11
+    const gx1 = x1 - 0.11
+    const gz0 = z0 + 0.09
+    const gz1 = z1 - 0.09
+    const glass = [stagePoint(gx0, 0, gz0), stagePoint(gx1, 0, gz0), stagePoint(gx1, 0, gz1), stagePoint(gx0, 0, gz1)]
+    const mx = (gx0 + gx1) / 2
+    const mz = (gz0 + gz1) / 2
+    const sill = [
+      stagePoint(x0 - 0.06, 0, z0 - 0.055), stagePoint(x1 + 0.06, 0, z0 - 0.055),
+      stagePoint(x1 + 0.06, 0, z0 + 0.01), stagePoint(x0 - 0.06, 0, z0 + 0.01),
+    ]
+    return h('g', null,
+      h('polygon', { points: points(frame), fill: '#fffaf2', stroke: '#dfccb7', strokeWidth: 1.4, strokeLinejoin: 'round' }),
+      h('polygon', { points: points(glass), fill: 'url(#wp-window-sky)' }),
+      h('polygon', {
+        points: points([stagePoint(gx0 + 0.2, 0, gz0 + 0.2), stagePoint(gx0 + 0.75, 0, gz0 + 0.2), stagePoint(gx0 + 0.75, 0, gz0 + 0.29), stagePoint(gx0 + 0.2, 0, gz0 + 0.29)]),
+        fill: '#fff', opacity: 0.36,
+      }),
+      h('line', {
+        x1: stagePoint(mx, 0, gz0).x, y1: stagePoint(mx, 0, gz0).y,
+        x2: stagePoint(mx, 0, gz1).x, y2: stagePoint(mx, 0, gz1).y,
+        stroke: '#fffaf2', strokeWidth: 2.5,
+      }),
+      h('line', {
+        x1: stagePoint(gx0, 0, mz).x, y1: stagePoint(gx0, 0, mz).y,
+        x2: stagePoint(gx1, 0, mz).x, y2: stagePoint(gx1, 0, mz).y,
+        stroke: '#fffaf2', strokeWidth: 2.2,
+      }),
+      h('polygon', { points: points(sill), fill: '#e6d2bc', stroke: 'rgba(130,98,67,.18)', strokeWidth: 1 }))
+  }
+
+  function WallFrame(props) {
+    const { y0, y1, z0 = 0.96, z1 = 1.54, toneA = '#c9dccd', toneB = '#f1cdb7' } = props
+    const frame = [stagePoint(0, y0, z0), stagePoint(0, y1, z0), stagePoint(0, y1, z1), stagePoint(0, y0, z1)]
+    const inset = [
+      stagePoint(0, y0 + 0.1, z0 + 0.08), stagePoint(0, y1 - 0.1, z0 + 0.08),
+      stagePoint(0, y1 - 0.1, z1 - 0.08), stagePoint(0, y0 + 0.1, z1 - 0.08),
+    ]
+    const middle = (y0 + y1) / 2
+    const patch = [
+      stagePoint(0, middle, z0 + 0.16), stagePoint(0, y1 - 0.28, z0 + 0.16),
+      stagePoint(0, y1 - 0.28, z0 + 0.34), stagePoint(0, middle, z0 + 0.34),
+    ]
+    return h('g', null,
+      h('polygon', { points: points(frame), fill: '#fffaf3', stroke: '#d7c1ab', strokeWidth: 1.4 }),
+      h('polygon', { points: points(inset), fill: toneA }),
+      h('polygon', { points: points(patch), fill: toneB, opacity: 0.9 }))
+  }
+
+  function StageBackdrop() {
+    const cols = STAGE.world.columns
+    const rows = STAGE.world.rows
+    const wallH = STAGE.wallHeight
+    const slab = STAGE.slabHeight
+    const floor = stageQuad({ x: 0, y: 0, width: cols, depth: rows }, 0)
+    const under = stageQuad({ x: 0, y: 0, width: cols, depth: rows }, -slab)
+    const wallRight = [stagePoint(0, 0, 0), stagePoint(cols, 0, 0), stagePoint(cols, 0, wallH), stagePoint(0, 0, wallH)]
+    const wallLeft = [stagePoint(0, 0, 0), stagePoint(0, rows, 0), stagePoint(0, rows, wallH), stagePoint(0, 0, wallH)]
+    const grid = []
+    for (let i = 1; i < cols; i++) {
+      const a = stagePoint(i, 0, 0)
+      const b = stagePoint(i, rows, 0)
+      grid.push(h('line', { key: 'gx' + i, x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: 'rgba(118,86,56,.075)', strokeWidth: 1 }))
+    }
+    for (let j = 1; j < rows; j++) {
+      const a = stagePoint(0, j, 0)
+      const b = stagePoint(cols, j, 0)
+      grid.push(h('line', { key: 'gy' + j, x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: 'rgba(118,86,56,.075)', strokeWidth: 1 }))
+    }
+    const rugElements = ZONES.map(zone => {
+      const tone = ZONE_TONES[zone.kind] ?? ZONE_TONES.office
+      return h('polygon', {
+        key: 'rug:' + zone.id, points: points(stageQuad(zone.rect, 0.008)),
+        fill: tone.fill, fillOpacity: zone.kind === 'office' ? 0.4 : 0.82,
+        stroke: tone.stroke, strokeOpacity: 0.58, strokeWidth: 1.2, strokeLinejoin: 'round',
+      })
+    })
+    const teaCounter = { x: 9.35, y: 1.05, width: 1.85, depth: 0.64 }
+    const teaTray = stageQuad({ x: 10.0, y: 1.16, width: 0.9, depth: 0.35 }, 0.808)
+    const teapot = stagePoint(10.2, 1.34, 0.86)
+    const cupA = stagePoint(10.54, 1.26, 0.84)
+    const cupB = stagePoint(10.67, 1.44, 0.84)
+    const treadDeck = { x: 9.3, y: 5.45, width: 1.86, depth: 0.62 }
+    const treadPost = { x: 10.9, y: 5.56, width: 0.24, depth: 0.42 }
+    const treadmillBelt = stageQuad({ x: 9.42, y: 5.58, width: 1.22, depth: 0.35 }, 0.148)
+    const treadConsole = { x: 10.9, y: 5.58, width: 0.24, depth: 0.33 }
+    const weightA = stagePoint(9.86, 7.42, 0.12)
+    const weightB = stagePoint(10.38, 7.42, 0.12)
+    const matQuad = stageQuad({ x: 9.2, y: 6.85, width: 1.12, depth: 0.86 }, 0.012)
+    const sofa = { x: 1.08, y: 8.42, width: 2.08, depth: 0.72 }
+    const sofaBack = { x: 1.08, y: 8.23, width: 2.08, depth: 0.26 }
+    const armA = { x: 0.85, y: 8.42, width: 0.24, depth: 0.72 }
+    const armB = { x: 3.15, y: 8.42, width: 0.24, depth: 0.72 }
+    const entranceMat = stageQuad({
+      x: ENTRANCE.x - 0.56, y: ENTRANCE.y - 0.42, width: 1.12, depth: 0.8,
+    }, 0.012)
+    return h('svg', {
+      className: 'wp-backdrop-svg', viewBox: '0 0 ' + SCENE_W + ' ' + SCENE_H,
+      preserveAspectRatio: 'none', 'aria-hidden': 'true', focusable: 'false',
+    },
+    h('defs', null,
+      h('linearGradient', { id: 'wp-floor-fill', x1: '0', y1: '0', x2: '0.8', y2: '1' },
+        h('stop', { offset: '0', stopColor: '#f8e9d6' }),
+        h('stop', { offset: '1', stopColor: '#e9cfb1' })),
+      h('linearGradient', { id: 'wp-wall-right-fill', x1: '0', y1: '0', x2: '0.3', y2: '1' },
+        h('stop', { offset: '0', stopColor: '#faf3ea' }),
+        h('stop', { offset: '1', stopColor: '#edddcc' })),
+      h('linearGradient', { id: 'wp-wall-left-fill', x1: '0', y1: '0', x2: '0', y2: '1' },
+        h('stop', { offset: '0', stopColor: '#f2e7d9' }),
+        h('stop', { offset: '1', stopColor: '#e4d2bf' })),
+      h('linearGradient', { id: 'wp-window-sky', x1: '0', y1: '0', x2: '0.3', y2: '1' },
+        h('stop', { offset: '0', stopColor: '#cde9f6' }),
+        h('stop', { offset: '1', stopColor: '#9fcbe3' })),
+      h('filter', { id: 'wp-blur', x: '-30%', y: '-30%', width: '160%', height: '160%' },
+        h('feGaussianBlur', { stdDeviation: '24' }))),
+    h('circle', { cx: 835, cy: 78, r: 112, fill: '#f5c7a5', opacity: 0.2, filter: 'url(#wp-blur)' }),
+    h('circle', { cx: 128, cy: 462, r: 128, fill: '#b7d2c3', opacity: 0.2, filter: 'url(#wp-blur)' }),
+    h('ellipse', { cx: 516, cy: 534, rx: 392, ry: 25, fill: '#7e5d42', opacity: 0.22, filter: 'url(#wp-blur)' }),
+    h('polygon', { points: points(wallLeft), fill: 'url(#wp-wall-left-fill)' }),
+    h('polygon', { points: points(wallRight), fill: 'url(#wp-wall-right-fill)' }),
+    h('line', {
+      x1: stagePoint(0, 0, wallH).x, y1: stagePoint(0, 0, wallH).y,
+      x2: stagePoint(cols, 0, wallH).x, y2: stagePoint(cols, 0, wallH).y,
+      stroke: 'rgba(255,251,243,.7)', strokeWidth: 2,
+    }),
+    h('line', {
+      x1: stagePoint(0, 0, wallH).x, y1: stagePoint(0, 0, wallH).y,
+      x2: stagePoint(0, rows, wallH).x, y2: stagePoint(0, rows, wallH).y,
+      stroke: 'rgba(255,251,243,.55)', strokeWidth: 2,
+    }),
+    h(WallWindow, { key: 'win-a', x0: 1.2, x1: 3.05 }),
+    h(WallWindow, { key: 'win-b', x0: 3.65, x1: 5.5 }),
+    h(WallWindow, { key: 'win-c', x0: 6.1, x1: 7.95 }),
+    h(WallFrame, { key: 'art-a', y0: 1.7, y1: 3.25, toneA: '#cedfd0', toneB: '#f0ccb4' }),
+    h(WallFrame, { key: 'art-b', y0: 4.35, y1: 5.75, toneA: '#f0d7c2', toneB: '#bcd6d4' }),
+    h(WallFrame, { key: 'art-c', y0: 6.75, y1: 8.15, toneA: '#dedbea', toneB: '#f0c9b9' }),
+    h('polygon', { points: points([floor[1], floor[2], under[2], under[1]]), fill: '#c4a686' }),
+    h('polygon', { points: points([floor[2], floor[3], under[3], under[2]]), fill: '#d3b697' }),
+    h('polygon', {
+      points: points(floor), fill: 'url(#wp-floor-fill)',
+      stroke: '#d8bfa4', strokeWidth: 1.2, strokeLinejoin: 'round',
+    }),
+    h('polygon', {
+      points: points([stagePoint(0, 0, 0), stagePoint(cols, 0, 0), stagePoint(cols, 0, 0.16), stagePoint(0, 0, 0.16)]),
+      fill: '#e6d2bd', opacity: 0.9,
+    }),
+    h('polygon', {
+      points: points([stagePoint(0, 0, 0), stagePoint(0, rows, 0), stagePoint(0, rows, 0.16), stagePoint(0, 0, 0.16)]),
+      fill: '#decaB4', opacity: 0.9,
+    }),
+    ...grid,
+    ...rugElements,
+    h('g', { key: 'entrance-mat' },
+      h('polygon', { points: points(entranceMat), fill: '#e8b58c', opacity: 0.8, stroke: '#d39c72', strokeWidth: 1 }),
+      h('polygon', {
+        points: points(stageQuad({ x: ENTRANCE.x - 0.43, y: ENTRANCE.y - 0.31, width: 0.86, depth: 0.58 }, 0.016)),
+        fill: 'rgba(255,246,234,.42)',
+      })),
+    h('g', { key: 'plants' },
+      h(PlantShape, { key: 'p1', x: 8.25, y: 1.2, size: 0.78 }),
+      h(PlantShape, { key: 'p2', x: 4.12, y: 9.15, size: 0.72 })),
+    h('g', { key: 'tea-room' },
+      h(IsoBox, {
+        rect: teaCounter, height: 0.8, top: '#fff8ec', front: '#e6d3be', side: '#d0b69c',
+      }),
+      h('polygon', { points: points(teaTray), fill: '#cfe3d8', stroke: '#a7c7b7', strokeWidth: 1 }),
+      h('ellipse', { cx: teapot.x, cy: teapot.y, rx: 14, ry: 10, fill: '#dc866a', stroke: '#bd6b52', strokeWidth: 1 }),
+      h('path', {
+        d: 'M ' + (teapot.x - 13) + ' ' + (teapot.y - 1) + ' C ' + (teapot.x - 23) + ' ' + (teapot.y - 4) +
+          ' ' + (teapot.x - 23) + ' ' + (teapot.y + 4) + ' ' + (teapot.x - 13) + ' ' + (teapot.y + 3),
+        fill: 'none', stroke: '#bd6b52', strokeWidth: 2.4, strokeLinecap: 'round',
+      }),
+      h('path', {
+        d: 'M ' + (teapot.x + 12) + ' ' + (teapot.y - 1) + ' Q ' + (teapot.x + 21) + ' ' + (teapot.y - 9) +
+          ' ' + (teapot.x + 24) + ' ' + (teapot.y - 12),
+        fill: 'none', stroke: '#dc866a', strokeWidth: 3.2, strokeLinecap: 'round',
+      }),
+      h('ellipse', { cx: teapot.x, cy: teapot.y - 7, rx: 7, ry: 4, fill: '#c97056' }),
+      h('circle', { cx: teapot.x, cy: teapot.y - 12, r: 2.6, fill: '#b85f47' }),
+      h('ellipse', { cx: cupA.x, cy: cupA.y, rx: 5.4, ry: 4, fill: '#fffaf2', stroke: '#d8bfa5', strokeWidth: 1 }),
+      h('ellipse', { cx: cupB.x, cy: cupB.y, rx: 5.4, ry: 4, fill: '#fffaf2', stroke: '#d8bfa5', strokeWidth: 1 })),
+    h('g', { key: 'fitness-room' },
+      h('polygon', { points: points(matQuad), fill: '#ebcfdc', stroke: '#d6aebf', strokeWidth: 1 }),
+      h(IsoBox, {
+        rect: treadDeck, height: 0.14, top: '#435366', front: '#344353', side: '#293645',
+      }),
+      h('polygon', { points: points(treadmillBelt), fill: '#263340', opacity: 0.88 }),
+      h(IsoBox, {
+        rect: treadPost, z: 0.14, height: 0.72, top: '#60758b', front: '#3c4d60', side: '#314050',
+      }),
+      h(IsoBox, {
+        rect: treadConsole, z: 0.86, height: 0.16, top: '#8eb1d1', front: '#5f7f9e', side: '#4e6c89',
+      }),
+      h('line', { x1: weightA.x, y1: weightA.y, x2: weightB.x, y2: weightB.y, stroke: '#3c4654', strokeWidth: 4, strokeLinecap: 'round' }),
+      h('circle', { cx: weightA.x, cy: weightA.y, r: 7.5, fill: '#3b4757', stroke: '#2a3441', strokeWidth: 1 }),
+      h('circle', { cx: weightB.x, cy: weightB.y, r: 7.5, fill: '#3b4757', stroke: '#2a3441', strokeWidth: 1 }),
+      h('circle', { cx: weightA.x - 2, cy: weightA.y - 2, r: 2, fill: 'rgba(255,255,255,.24)' }),
+      h('circle', { cx: weightB.x - 2, cy: weightB.y - 2, r: 2, fill: 'rgba(255,255,255,.24)' })),
+    h('g', { key: 'rest-room' },
+      h(IsoBox, {
+        rect: sofaBack, height: 0.78, top: '#f8e1da', front: '#e8bab1', side: '#d3a097',
+      }),
+      h(IsoBox, {
+        rect: sofa, height: 0.32, top: '#f3d3cc', front: '#dca9a0', side: '#cb978f',
+      }),
+      h(IsoBox, {
+        rect: armA, height: 0.52, top: '#f6dad3', front: '#dfa9a0', side: '#cc958c',
+      }),
+      h(IsoBox, {
+        rect: armB, height: 0.52, top: '#f6dad3', front: '#dfa9a0', side: '#cc958c',
+      })))
   }
 
   function OfficeSessionControls(props) {
@@ -1539,7 +2332,7 @@ function framePlan(info, frameWidth, scale, reduced = false) {
       'aria-label': t('officeSessions'),
       style: {
         display: 'flex', flexDirection: 'column', gap: 8, margin: '12px auto 0',
-        maxWidth: 620, padding: 12, borderRadius: 8,
+        maxWidth: 620, padding: 12, borderRadius: 10,
         border: '1px solid var(--dsw-alias-border-l2)',
         background: 'var(--dsw-alias-bg-layer-2)', color: 'var(--dsw-alias-label-primary)',
       },
@@ -1602,21 +2395,20 @@ function framePlan(info, frameWidth, scale, reduced = false) {
     }, [sessionId, tab.id, tab.visible])
 
     const sceneRef = React.useRef(null)
+    const stageHostRef = React.useRef(null)
     React.useLayoutEffect(() => {
-      const element = sceneRef.current
+      const element = stageHostRef.current
       if (!element) return undefined
       const measure = width => {
-        setScale(Math.min(3, Math.max(1, Math.floor(width / SCENE_W))))
+        if (Number.isFinite(width) && width > 0) setScale(fitStageScale(width, SCENE_W))
       }
-      measure(element.getBoundingClientRect().width || SCENE_W)
+      measure(element.getBoundingClientRect().width)
       if (typeof ResizeObserver === 'undefined') return undefined
-      const observer = new ResizeObserver(entries => {
-        const width = entries[0]?.contentRect.width ?? SCENE_W
-        measure(width)
-      })
+      const observer = new ResizeObserver(entries => measure(entries[0]?.contentRect.width))
       observer.observe(element)
       return () => observer.disconnect()
     }, [])
+    const stageHeight = Math.max(1, Math.round(SCENE_H * scale))
 
     React.useEffect(() => {
       const before = previous.current
@@ -1665,9 +2457,7 @@ function framePlan(info, frameWidth, scale, reduced = false) {
       const newNotices = []
       for (const [id, outcome] of office.outcomes) {
         const previousOutcome = before.outcomes.get(id)
-        if (previousOutcome
-          && previousOutcome.ended === outcome.ended
-          && previousOutcome.since === outcome.since) continue
+        if (previousOutcome && sameOutcome(previousOutcome, outcome)) continue
         const agent = departed.current.get(id)
         if (!agent) continue
         if (!shouldShowCompletionNotice(agent, outcome.ended)) {
@@ -1680,6 +2470,7 @@ function framePlan(info, frameWidth, scale, reduced = false) {
           agent,
           ended: outcome.ended,
           since: outcome.since,
+          turnId: outcome.turnId ?? null,
         })
         departed.current.delete(id)
       }
@@ -1752,15 +2543,50 @@ function framePlan(info, frameWidth, scale, reduced = false) {
       }
     }, [selectedId, office.busy, transitions])
 
-    const seatElements = SEATS.map((seat, seatIndex) => {
-      const id = seatMap[seat.id]
-      const item = id ? items.get(id) : null
-      return h(Seat, {
-        key: seat.id, seat, item, scale, t,
-        select: selectAgent, selected: selectedId === item?.agent.id, onTransitionEnd: finish,
-        visible: tab.visible, motion, arrivalDelay: seatIndex * 60,
+    const artBackdrop = STAGE.art?.backdrop ?? null
+    const artForeground = STAGE.art?.foreground ?? null
+    const hasBackdrop = Boolean(artBackdrop)
+    const showZoneChips = !hasBackdrop && scale >= 0.5
+    const backdropSrc = img(artBackdrop)
+    const foregroundSrc = img(artForeground)
+    const stageObjects = buildStageObjects(MANIFEST, seatMap, items)
+    const worldElements = stageObjects.map(object => {
+      if (object.kind === 'desk') {
+        const activeId = seatMap[object.seat.id]
+        return h(DeskNode, {
+          key: object.key, seat: object.seat,
+          occupied: Boolean(activeId && items.get(activeId)),
+        })
+      }
+      const item = object.item
+      return h(ActorNode, {
+        key: object.key, object, scale, t, select: selectAgent,
+        selected: selectedId === item.agent.id, onTransitionEnd: finish,
+        visible: tab.visible, motion,
+        arrivalDelay: (SEAT_ORDER.get(object.seat.id) ?? 0) * 60,
       })
     })
+    const zoneChips = showZoneChips
+      ? [
+        ...ZONES.map(zone => {
+          const at = zone.labelAt ?? { x: zone.rect.x + 0.25, y: zone.rect.y + 0.25 }
+          const point = stagePoint(at.x, at.y, 0)
+          const tone = ZONE_TONES[zone.kind] ?? ZONE_TONES.office
+          return h('span', {
+            key: 'zone:' + zone.id, className: 'wp-zone-chip',
+            style: { left: point.x * scale, top: point.y * scale },
+          },
+          h('span', { className: 'wp-zone-dot', style: { background: tone.stroke } }),
+          t(zone.labelKey))
+        }),
+      ]
+      : []
+    const entrancePoint = stagePoint(ENTRANCE.x, ENTRANCE.y, 0)
+    const entranceChip = showZoneChips ? h('span', {
+      key: 'zone:entrance', className: 'wp-zone-chip',
+      style: { left: entrancePoint.x * scale, top: entrancePoint.y * scale + 14 },
+    }, h('span', { className: 'wp-zone-dot', style: { background: ZONE_TONES.entrance.stroke } }),
+    t('zone_entrance')) : null
     const overflow = planned.overflow.map(id => {
       const item = office.busy.get(id)
       return item ? { id, name: agentName(item.agent, t), activity: item.activity } : null
@@ -1846,34 +2672,33 @@ function framePlan(info, frameWidth, scale, reduced = false) {
     }) : null
     const statusText = office.error ? t('projectionError') : office.loading ? t('preparing') :
       office.busy.size === 0 && transitions.size === 0 ? t('empty') : null
-    const back = img(MANIFEST.scene.back)
+    const statusElement = statusText ? h('div', {
+      key: 'status', role: office.error ? 'alert' : 'status', 'aria-live': 'polite',
+      style: { margin: '0 auto 8px', maxWidth: 620, color: 'var(--dsw-alias-label-secondary)', fontSize: 13 },
+    }, statusText) : null
 
     return h('div', {
       ref: sceneRef, className: 'wp-office-scene', role: 'group', 'aria-label': t('tabTitle'), tabIndex: -1,
       style: { width: '100%', height: '100%', overflow: 'auto', padding: '8px 12px', boxSizing: 'border-box' },
     },
     h(OfficeStyles),
-    waitingNotice,
-    ...completionNoticeElements,
-    statusText ? h('div', {
-      role: office.error ? 'alert' : 'status', 'aria-live': 'polite',
-      style: { margin: '0 auto 8px', maxWidth: 620, color: 'var(--dsw-alias-label-secondary)', fontSize: 13 },
-    }, statusText) : null,
-    h('div', {
-      style: {
-        position: 'relative', width: SCENE_W * scale, height: SCENE_H * scale,
-        imageRendering: 'pixelated', overflow: 'hidden', margin: '0 auto',
-      },
-    },
-    back ? h('img', {
-      src: back, alt: '', 'aria-hidden': 'true',
-      style: { width: SCENE_W * scale, height: SCENE_H * scale, imageRendering: 'pixelated', display: 'block' },
-    }) : null,
-    seatElements),
-    h(OverflowList, { items: overflow, t, onSelect: selectAgent }),
+    // 注意：通知区必须是一个稳定的单个子节点，否则通知增减会改变后续兄弟节点索引，重建舞台并丢掉 ResizeObserver。
+    h(React.Fragment, { key: 'notices' }, waitingNotice, ...completionNoticeElements, statusElement),
+    h('div', { key: 'stage', style: { width: '100%', maxWidth: SCENE_W, margin: '0 auto' } },
+      h('div', { ref: stageHostRef, className: 'wp-stage-host', style: { height: stageHeight } },
+        h('div', { className: 'wp-stage-frame', 'aria-hidden': 'true' },
+          hasBackdrop
+            ? (backdropSrc ? h('img', { className: 'wp-stage-art', src: backdropSrc, alt: '', draggable: false }) : h(StageBackdrop))
+            : h(StageBackdrop)),
+        h('div', { className: 'wp-stage-layer' },
+          ...zoneChips,
+          entranceChip,
+          ...worldElements,
+          foregroundSrc ? h('img', { className: 'wp-stage-art', src: foregroundSrc, alt: '', draggable: false }) : null))),
+    h(OverflowList, { key: 'overflow', items: overflow, t, onSelect: selectAgent }),
     detail,
     h(OfficeSessionControls, {
-      currentSessionId: rootId, sessions, sessionStatus, workspaces, uiWorkspace, t,
+      key: 'sessions', currentSessionId: rootId, sessions, sessionStatus, workspaces, uiWorkspace, t,
     }))
   }
 

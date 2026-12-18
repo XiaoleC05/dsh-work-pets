@@ -1,13 +1,30 @@
+/**
+ * 2.5D 角色过渡：连续缓动、无 steps() 跳帧。
+ * 状态身份优先用后端 turnId，旧投影无 turnId 时回退到 since。
+ */
+
+export function sameTurn(activity, outcome) {
+  if (!activity || !outcome) return false
+  if (activity.turnId != null && outcome.turnId != null) return activity.turnId === outcome.turnId
+  return outcome.since === activity.since || activity.since === null
+}
+
+export function sameOutcome(a, b) {
+  if (!a || !b || a.ended !== b.ended) return false
+  if (a.turnId != null && b.turnId != null) return a.turnId === b.turnId
+  return a.since === b.since
+}
+
 export function departure(previous, outcome) {
   if (!previous) return null
-  if (outcome && (outcome.since === previous.activity.since || previous.activity.since === null)) {
+  if (outcome && sameTurn(previous.activity, outcome)) {
     if (outcome.ended === 'done') return 'cheer'
     if (outcome.ended === 'failed') return 'fail'
   }
   return 'leave'
 }
 
-export function spriteAction(activityAction, transition) {
+export function actorAction(activityAction, transition) {
   if (transition === 'leave') return 'work'
   if (transition === 'cheer' || transition === 'fail') return transition
   if (activityAction === 'preparing') return 'think'
@@ -18,33 +35,22 @@ export function nextTransition(action) {
   return action === 'cheer' || action === 'fail' ? 'leave' : null
 }
 
-export function entrancePlan(spriteX, spriteY, scale, frameWidth = 32, frameHeight = 32) {
-  const offsetX = (185 - spriteX - frameWidth / 2) * scale
-  const offsetY = (21 - spriteY - frameHeight / 2) * scale
-  const distance = Math.max(
-    Math.abs(185 - spriteX - frameWidth / 2),
-    Math.abs(21 - spriteY - frameHeight / 2),
-  )
-  return {
-    offsetX,
-    offsetY,
-    duration: Math.max(320, Math.min(900, Math.round(distance * 6))),
-    steps: Math.max(1, Math.ceil(distance * scale / 4)),
-  }
-}
+export const TRANSITION_SPECS = Object.freeze({
+  enter: { name: 'wp-enter', duration: 760, easing: 'cubic-bezier(0.2, 0.72, 0.18, 1)' },
+  leave: { name: 'wp-leave', duration: 680, easing: 'cubic-bezier(0.4, 0, 0.8, 0.4)' },
+  cheer: { name: 'wp-cheer', duration: 560, easing: 'cubic-bezier(0.3, 0.7, 0.2, 1)' },
+  fail: { name: 'wp-fail', duration: 560, easing: 'cubic-bezier(0.3, 0.7, 0.2, 1)' },
+})
 
-export function framePlan(info, frameWidth, scale, reduced = false) {
-  const stepCount = info.loop ? info.frames : Math.max(1, info.frames - 1)
+/** 返回可直接写入 style.animation 的计划；减少动态效果时停用动画。 */
+export function transitionPlan(kind, reduced = false, delay = 0) {
+  const spec = TRANSITION_SPECS[kind]
+  if (!spec) return { name: null, duration: 0, delay: 0, animation: 'none', fallbackMs: 0 }
   return {
-    name: 'wp-frames-' + scale + '-' + info.frames + (info.loop ? '-loop' : '-once'),
-    offset: -stepCount * frameWidth * scale,
-    duration: stepCount / info.fps,
-    timing: 'steps(' + stepCount + ',end)',
-    iterations: info.loop ? 'infinite' : '1',
-    fill: info.loop ? 'none' : 'forwards',
-    animation: reduced ? 'none' :
-      'wp-frames-' + scale + '-' + info.frames + (info.loop ? '-loop' : '-once') + ' ' +
-      (stepCount / info.fps) + 's steps(' + stepCount + ',end) ' +
-      (info.loop ? 'infinite' : '1 forwards'),
+    name: spec.name,
+    duration: spec.duration,
+    delay,
+    animation: reduced ? 'none' : `${spec.name} ${spec.duration}ms ${spec.easing} ${delay}ms both`,
+    fallbackMs: reduced ? 480 : Math.max(2400, spec.duration + delay + 900),
   }
 }

@@ -30,9 +30,9 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "check": "node scripts/check-syntax.mjs",
-    "build:assets": "node scripts/build-assets.mjs",
+    "build:assets": "node scripts/check-assets.mjs",
     "build:client": "node scripts/build-client.mjs",
-    "build": "node scripts/build-assets.mjs && node scripts/build-client.mjs"
+    "build": "node scripts/check-assets.mjs && node scripts/build-client.mjs"
   },
   "engines": {
     "node": ">=22",
