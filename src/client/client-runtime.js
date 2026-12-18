@@ -1,10 +1,14 @@
 import { actorAction, departure, nextTransition, sameOutcome, transitionPlan } from './motion.js'
 import { currentWorkspace, recentWorkspaceSessions } from './session-panel.js'
 import { childAddress } from './agent-tree.js'
-import { mergeCompletionNotices, pruneCompletionNotices, shouldOfferSessionJump, shouldShowCompletionNotice } from './office-store.js'
+import { createOfficeStore, mergeCompletionNotices, pruneCompletionNotices, shouldOfferSessionJump, shouldShowCompletionNotice } from './office-store.js'
+import { planSeats } from './seat-plan.js'
 import { createTooltip } from './tooltip.js'
 import { polygonPoints, projectPoint, projectRect } from '../shared/iso.js'
 import { actorAnchor, actorArtPath, buildStageObjects, fitStageScale, travelPlan } from './stage-model.js'
+import { createDetailComponents } from './detail-card.js'
+import { formatDuration } from './constants.js'
+import { createController } from './office-controller.js'
 
 export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
   const h = React.createElement
