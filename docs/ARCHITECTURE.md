@@ -1,6 +1,6 @@
-# 架构说明（0.4.0）
+# 架构说明（0.5.0）
 
-本文描述 `dsh-work-pets` 0.4.0 的模块边界、数据流、调度与运动状态机，以及测试与隐私边界。面向维护者；美术交付细节见 [ART-CONTRACT.md](ART-CONTRACT.md)。
+本文描述模块边界、数据流、调度、运动状态机和测试。美术源文件和图层约定见 [美术契约](ART-CONTRACT.md)。
 
 ## 1. 总览
 
@@ -21,7 +21,7 @@ DSH 会话/状态源 ──► office-store.js ──► office 快照 {busy, pl
 
 - **宿主端**只有投影模块 `src/host/office-projection.js`，无 UI、无网络。
 - **客户端**由 `src/client/client-runtime.js` 作为唯一入口，打包器自动收集可达的具名导入模块，生成单文件 `client.js`。
-- **界面美术**保持 `null` 槽位；所有占位房间、桌子、分区、候场位由代码绘制。0.4.0 未新增素材。
+- **界面美术**由清单提供房间底图、桌子、透明前景和角色姿态。世界深度排序、走廊图和宿主投影版本保持不变。
 
 ## 2. 目录与模块
 
@@ -48,8 +48,8 @@ DSH 会话/状态源 ──► office-store.js ──► office 快照 {busy, pl
 - 拒绝 default/namespace/副作用导入、裸导入、动态 `import()`、`import.meta`、`export *`、`export let/var`、多声明符 `export const a = 1, b = 2`、循环依赖。
 - 每个模块生成独立 factory 作用域（`__wp_define` / `__wp_require`），缺失导出与重复导出在构建期以 `文件:行` 报错。
 - React 只由外层 `require('react')` 注入一次，模块内不可导入 React。
-- 归一换行后逐字节确定性；LF/CRLF 检出产物一致。当前 0.4.0 为 **23 个模块**，顺序：`motion → session-panel → agent-tree → seat-plan → office-store → tooltip → iso → stage-model → navigation → detail-card → constants → office-controller → office-styles → duty-summary → duty-bar → roster-model → duty-keyboard → duty-roster → activity-log → activity-feed → office-shortcuts → shortcut-help → client-runtime`。
-- 构建前 `check-assets.mjs` 校验 manifest v3 与素材预算（3 MiB）；当前 0 个美术引用。
+- LF 与 CRLF 检出生成逐字节一致的客户端。构建日志列出当前模块顺序。
+- 构建前 `check-assets.mjs` 校验 manifest v3、62 个正式美术引用和 3 MiB 素材预算。
 
 ## 3. 投影 v3 与隐私边界
 
@@ -153,17 +153,18 @@ DSH 会话/状态源 ──► office-store.js ──► office 快照 {busy, pl
 
 | 层 | 命令 | 覆盖 |
 |---|---|---|
-| 单元/集成 | `npm.cmd test` | 261 项 node:test：投影 v3 隐私与统计、打包器、导航、placement/persona、stage-model、office-store、详情卡、Tooltip、9 个控制台模块、locale parity、客户端 bundle 与 `apply` 快捷键注册 |
-| 静态 | `npm.cmd run check` | 全部 JS/MJS 语法检查（66 个文件） |
+| 单元/集成 | `npm.cmd test` | 投影、打包器、导航、工位与角色、办公区图层、值班控制台和快捷键 |
+| 静态 | `npm.cmd run check` | JS 和 MJS 语法检查 |
+| 美术 | `npm.cmd run art:check` | 正式素材和详情预览的构建一致性 |
 | 构建 | `npm.cmd run build` | manifest v3/素材只读校验 + 自动模块图打包 + 生成 `client.js` |
-| 本地浏览器 | `node scripts/local-browser-regression.mjs` | 65 项真实 React 19.3.1/真实 `client.js`/CDP 检查：初始 9 演员+6 桌+10 名册、候场/overflow、DutyBar、提醒、详情/焦点、搜索筛选、快捷键/帮助、晋升/补位/离场、reduced motion、无异常；缺环境 SKIP |
+| 本地浏览器 | `node scripts/local-browser-regression.mjs --require --no-screenshots` | 美术解码、缩放、图层、指针命中、详情、名册、候场晋升和减少动态效果 |
 
 浏览器脚本仅在本机运行，从 DSH `app.asar` 只读抽取 React chunk 到内存，用无头浏览器 + 临时 profile 加载 `client.js`；截图写入 `%TEMP%`，不进入仓库。它不是 CI 阻断门禁（默认缺环境 exit 0；`--require` 才要求成功）。
 
 ## 9. 已知边界与后续
 
-- 所有正式美术槽保持 `null`；占位渲染不使用任何像素画或帧动画。候场位与路线是代码生成的占位区。
-- 本地浏览器冒烟使用 fake 的 DSH ctx 与内存状态，不覆盖真实 DSH 的 slot 容器、主题 CSS 变量、后端投影刷新与真实会话流；真实 DSH 页面未在本次发布中重载验证（不操作用户当前窗口）。
+- 正式美术全部内联进客户端。工位桌子参与世界深度排序，房间前沿固定在前景。SVG 姿态动画沿用页签可见性和减少动态效果。
+- 本地浏览器回归用模拟的 DSH 上下文与内存状态，可验证实际客户端产物。真实 DSH 的主题变量、投影刷新与会话流需在宿主单独检查。
 - workspace/session 列表沿用 DSH 公开快照；未按 `useWorkspaceAccess/useSessionAccess` 隐藏按钮（Host 仍做最终鉴权；受限 LiveShare/Peer 可能出现点击后被拒绝）。
 - `pendingInteraction.kind` 白名单之外的未知类型在界面显示为“其他”等待；不读取交互详情。
 - `tool/result` 对 open-calls 的移除沿用旧行为（按 toolCallId，不区分 surfaceOp），只影响并行/类别跟踪，不影响 `failedCount` 计数。

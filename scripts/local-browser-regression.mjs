@@ -27,6 +27,12 @@ export const REACT_CHUNK_FILES = Object.freeze([
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const DEFAULT_TIMEOUT_MS = 8000
+const PANE_WIDTHS = [300, 320, 360, 420, 560, 960, 1000]
+const POSE_TIMES = [0, 0.28, 0.5, 0.75]
+const ACTOR_POINTS = [
+  [0.5, 0.17], [0.5, 0.28], [0.5, 0.43], [0.5, 0.5], [0.28, 0.55], [0.72, 0.55],
+  [0.5, 0.88], [0.37, 0.94], [0.65, 0.94],
+]
 
 const HELP_TEXT = `Usage: node scripts/local-browser-regression.mjs [options]
 
@@ -318,6 +324,7 @@ export function summarizeSmoke(observed = {}) {
     check(name, Object.is(actual, expected), `expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`)
   }
   const initial = observed.initial ?? {}
+  const art = observed.art ?? {}
   const detail = observed.detail ?? {}
   const closeDetail = observed.closeDetail ?? {}
   const roster = observed.roster ?? {}
@@ -347,6 +354,24 @@ export function summarizeSmoke(observed = {}) {
   check('shortcut command registered with host shortcuts service', initial.shortcutCommandId === 'workPets.focusRoster', `id=${JSON.stringify(initial.shortcutCommandId)}`)
   check('workspace data reached the session controls', initial.startButton === true && initial.workspaceTitleVisible === true, `startButton=${JSON.stringify(initial.startButton)} titleVisible=${JSON.stringify(initial.workspaceTitleVisible)}`)
   eq('motion preference starts as no-preference', initial.reducedAtStart, false)
+  eq('all 62 inlined production SVGs decode', art.decoded, 62)
+  eq('plugin icon decodes at 36×36', art.icon, true)
+  eq('plugin details preview decodes at 640×300', art.preview, true)
+  eq('all nine actors use the painted sprites', art.actors, 9)
+  eq('foreground and six desk sprites use the stage canvas', art.layersAligned, true)
+  eq('room keeps its aspect ratio across sidebar widths from 300px to 1000px', art.responsive, true)
+  eq('all motion samples were hit-tested', art.sampleCount, PANE_WIDTHS.length * 9 * ACTOR_POINTS.length * POSE_TIMES.length)
+  check('each painted actor is reachable by pointer at all tested widths', art.pointerBlocked?.length === 0,
+    'blocked points: ' + JSON.stringify(art.pointerBlocked?.slice(0, 8)))
+  check('waiting labels are visible and belong to the actor that receives the click', art.labelsWrong?.length === 0,
+    'missing or misdirected labels: ' + JSON.stringify(art.labelsWrong))
+  eq('body and foot clicks open the intended detail card', art.actorClicks, PANE_WIDTHS.length * 9 * 2)
+  eq('waiting label clicks open the intended detail card', art.labelClicks, PANE_WIDTHS.length * 2)
+  eq('waiting badge clicks open the intended detail card', art.badgeClicks, PANE_WIDTHS.length * 2)
+  eq('coarse-pointer users have 44px roster targets', art.touchRoster, true)
+  eq('desk covers the seated actor and remains behind a closer actor', art.depthOrder, true)
+  eq('animated poses pause when the office tab is hidden', art.paused, true)
+  eq('animated poses resume when the office tab opens', art.resumed, true)
 
   check('clicking an actor opens the detail card', detail.opened === true && detail.id === 'wp-office-detail' && detail.role === 'dialog', `opened=${detail.opened} id=${JSON.stringify(detail.id)} role=${JSON.stringify(detail.role)}`)
   check('detail card receives focus', detail.activeElementIsCard === true, `activeElement=${JSON.stringify(detail.activeElementClass)}`)
@@ -387,6 +412,7 @@ export function summarizeSmoke(observed = {}) {
   eq('waiting reminder remains for waiting agents after finish', finishStable.waitingNotice, true)
 
   eq('reduced-motion media emulation is active', reduced.mediaMatches, true)
+  eq('reduced motion disables the painted pose animation', reduced.artStill, true)
   eq('no actor is left in a transient motion phase before reduced finish', reduced.beforeNonPresent, 0)
   check('reduced motion finish skips cheer/leave phases', Array.isArray(reduced.charliePhases) && reduced.charliePhases.every(phase => phase !== 'cheer' && phase !== 'leave'), `phases=${JSON.stringify(reduced.charliePhases)}`)
   check('reduced motion still applies promotion and removal', reducedStable.placements?.charlie === undefined || reducedStable.placements?.charlie === null, `placements=${JSON.stringify(reducedStable.placements)}`)
@@ -414,6 +440,11 @@ export function summarizeSmoke(observed = {}) {
       reducedActors: reducedStable.actors ?? null,
       reducedRosterRows: reducedStable.rosterRows ?? null,
       errorCount: errors.length,
+      decodedArtwork: art.decoded ?? null,
+      actorSamples: art.sampleCount ?? null,
+      actorClicks: art.actorClicks ?? null,
+      labelClicks: art.labelClicks ?? null,
+      badgeClicks: art.badgeClicks ?? null,
     },
   }
 }
@@ -449,6 +480,7 @@ function installPageHarness() {
   function q(selector, scope) { return (scope ?? document).querySelector(selector) }
   function txt(element) { return (element?.textContent ?? '').trim() }
   function unique(list) { return [...new Set(list)] }
+  const tabState = source({ tab: { id: 'smoke-tab', visible: true } })
 
   let React = null
   let ReactDOM = null
@@ -596,7 +628,7 @@ function installPageHarness() {
     reactRoot.render(React.createElement(slot.component, {
       ...injected,
       t,
-      useTabInfo: () => ({ tab: { id: 'smoke-tab', visible: true } }),
+      useTabInfo: () => React.useSyncExternalStore(tabState.subscribe, tabState.getSnapshot, tabState.getSnapshot),
     }))
   }
 
@@ -621,6 +653,8 @@ function installPageHarness() {
   }
 
   function actorButtons() { return qsa('.wp-actor-button') }
+  function stageDesks() { return qsa('.wp-desk-art, .wp-desk-svg') }
+  function actorArt() { return qsa('.wp-actor-art[data-motion]') }
   function actorMap() {
     const map = {}
     for (const button of actorButtons()) map[actorNameOf(button)] = actorInfo(button)
@@ -660,7 +694,7 @@ function installPageHarness() {
     return {
       scene: qsa('.wp-office-scene').length,
       actors: actorButtons().map(button => button.getAttribute('data-phase') + ':' + button.getAttribute('data-wp-placement') + ':' + actorNameOf(button)),
-      desks: qsa('.wp-desk-svg').length,
+      desks: stageDesks().length,
       duty: dutyCounts(),
       rosterRows: rosterRows().length,
     }
@@ -721,7 +755,7 @@ function installPageHarness() {
       TIMEOUT,
     )
     await waitFor(
-      () => qsa('.wp-backdrop-svg').length === 1 && qsa('.wp-desk-svg').length === 6,
+      () => qsa('.wp-stage-frame > .wp-stage-art').length === 1 && stageDesks().length === 6,
       'backdrop and six desks to render',
       TIMEOUT,
     )
@@ -747,9 +781,9 @@ function installPageHarness() {
       startButton: Boolean(q('.wp-start-button')),
       workspaceTitleVisible: root.innerText.includes('Smoke Workspace'),
       scene: qsa('.wp-office-scene').length,
-      backdrop: qsa('.wp-backdrop-svg').length,
+      backdrop: qsa('.wp-stage-frame > .wp-stage-art').length,
       actors: actorButtons().length,
-      desks: qsa('.wp-desk-svg').length,
+      desks: stageDesks().length,
       duty,
       rosterRows: rosterRows().length,
       rosterIds: rosterIds(),
@@ -764,36 +798,139 @@ function installPageHarness() {
     }
   }
 
-  async function openDetail() {
-    const button = findActor('alpha')
-    if (!button) throw new Error('actor alpha is not on stage before opening the detail card')
-    button.click()
-    await waitFor(() => Boolean(q('.wp-detail-card')), 'detail card after clicking alpha', 2500)
+  async function fitPane(width) {
+    root.style.width = width + 'px'
+    await waitFor(() => {
+      const bounds = q('.wp-stage-host').getBoundingClientRect()
+      return bounds.width > 0 && bounds.width <= width && Math.abs(bounds.height - bounds.width * 560 / 960) <= 1
+    }, 'art to fit a pane of ' + width + 'px', TIMEOUT)
+  }
+
+  async function artwork(assets, display, paneWidths, poseTimes, points) {
+    const decode = async (src, width, height, path) => {
+      const image = new Image()
+      image.src = src
+      await image.decode()
+      if (image.naturalWidth !== width || image.naturalHeight !== height) {
+        throw new Error(path + ' has dimensions ' + image.naturalWidth + '×' + image.naturalHeight)
+      }
+      return true
+    }
+    const decoded = await Promise.all(Object.entries(assets).map(([path, src]) => {
+      const stage = path.startsWith('stage/')
+      return decode(src, stage ? 960 : 86, stage ? 560 : 110, path)
+    }))
+    const [icon, preview] = await Promise.all([
+      decode(display.icon, 36, 36, 'icon.svg'),
+      decode(display.preview, 640, 300, 'docs/preview.svg'),
+    ])
+    const layers = qsa('.wp-stage-frame > .wp-stage-art, .wp-desk-art, .wp-stage-foreground')
+    await Promise.all(layers.map(image => image.decode()))
+    await Promise.all(actorArt().map(image => image.decode()))
+    const stage = q('.wp-stage-host')
+    const near = (a, b) => Math.abs(a - b) <= 1
+    const layersAligned = layers.length === 8 && layers.every(image => {
+      const bounds = image.getBoundingClientRect()
+      const canvas = stage.getBoundingClientRect()
+      return near(bounds.x, canvas.x) && near(bounds.y, canvas.y)
+        && near(bounds.width, canvas.width) && near(bounds.height, canvas.height)
+    })
+    const z = node => Number(getComputedStyle(node).zIndex)
+    const mainDesk = q('.wp-desk-art[data-wp-desk="main"]')
+    const depthOrder = z(findActor('主智能体')) < z(mainDesk) && z(mainDesk) < z(findActor('foxtrot'))
+      && stageDesks().every(desk => z(desk) < z(q('.wp-stage-foreground')))
+    const widths = []
+    const pointerBlocked = []
+    const labelsWrong = []
+    let sampleCount = 0
+    try {
+      for (const width of paneWidths) {
+        await fitPane(width)
+        widths.push(root.scrollWidth <= root.clientWidth + 1)
+        const animations = actorArt().flatMap(image => image.getAnimations())
+        if (animations.length !== 9) throw new Error('Missing animated actors at ' + width + 'px')
+        for (const time of poseTimes) {
+          for (const animation of animations) animation.currentTime = animation.effect.getTiming().duration * time
+          for (const button of actorButtons()) {
+            const sprite = q('.wp-actor-art', button).getBoundingClientRect()
+            for (const [x, y] of points) {
+              const hit = document.elementFromPoint(sprite.x + sprite.width * x, sprite.y + sprite.height * y)
+              sampleCount++
+              if (hit?.closest('.wp-actor-button') !== button) {
+                pointerBlocked.push({ width, time, actor: actorNameOf(button), x, y })
+              }
+            }
+          }
+        }
+        for (const name of ['bravo', 'foxtrot']) {
+          const actor = findActor(name)
+          const label = q('.wp-actor-label', actor)?.getBoundingClientRect()
+          const reaches = label && [0.18, 0.5, 0.82].every(x =>
+            document.elementFromPoint(label.x + label.width * x, label.y + label.height * 0.5)?.closest('.wp-actor-button') === actor,
+          )
+          if (!reaches) labelsWrong.push(width + 'px ' + name)
+        }
+      }
+    } finally {
+      await fitPane(1000)
+    }
+    const actors = actorArt().length
+    const playing = state => actorArt().length > 0 && actorArt().every(image => {
+      const style = getComputedStyle(image)
+      return style.animationName !== 'none' && style.animationPlayState === state
+    })
+    let paused = false
+    try {
+      tabState.emit({ tab: { id: 'smoke-tab', visible: false } })
+      await waitFor(() => playing('paused'), 'painted poses to pause', TIMEOUT)
+      paused = true
+    } finally {
+      tabState.emit({ tab: { id: 'smoke-tab', visible: true } })
+    }
+    await waitFor(() => playing('running'), 'painted poses to resume', TIMEOUT)
+    return {
+      decoded: decoded.length, icon, preview, actors, layersAligned, responsive: widths.every(Boolean),
+      sampleCount, pointerBlocked, labelsWrong, depthOrder, paused, resumed: true,
+    }
+  }
+
+  function detailPoint(name = 'alpha', part = 'body') {
+    const button = findActor(name)
+    const target = button && q(part === 'label' ? '.wp-actor-label' : '.wp-actor-art', button)
+    if (!target) throw new Error('Missing click target on ' + name + ' (' + part + ')')
+    target.scrollIntoView({ block: 'nearest' })
+    const bounds = target.getBoundingClientRect()
+    if (part === 'badge') return { x: bounds.x + bounds.width * 73 / 86, y: bounds.y + bounds.height * 16 / 110 }
+    const heightFraction = part === 'label' ? 0.5 : part === 'foot' ? 0.88 : 0.43
+    return { x: bounds.x + bounds.width * 0.5, y: bounds.y + bounds.height * heightFraction }
+  }
+
+  async function openDetail(name = 'alpha') {
+    await waitFor(() => Boolean(q('.wp-detail-card')), 'detail card after clicking ' + name, 2500)
     await waitFor(() => {
       const card = q('.wp-detail-card')
       return Boolean(card && (document.activeElement === card || card.contains(document.activeElement)))
     }, 'detail card to take focus', 1500)
-    await sleep(60)
     const card = q('.wp-detail-card')
     const active = document.activeElement
     return {
       opened: Boolean(card),
       id: card?.id ?? '',
       role: card?.getAttribute('role') ?? '',
-      name: 'alpha',
+      name: txt(document.getElementById(card?.getAttribute('aria-labelledby') ?? '')),
       cardText: (card?.innerText ?? '').slice(0, 300),
-      triggerAriaLabel: button.getAttribute('aria-label') ?? '',
+      triggerAriaLabel: findActor(name)?.getAttribute('aria-label') ?? '',
       activeElementIsCard: Boolean(card && (active === card || card.contains(active))),
       activeElementClass: typeof active?.className === 'string' ? active.className : '',
     }
   }
 
-  async function closeDetail() {
-    const trigger = findActor('alpha')
+  async function closeDetail(name = 'alpha') {
+    const trigger = findActor(name)
     const active = document.activeElement ?? q('.wp-detail-card') ?? document.body
     active.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))
     await waitFor(() => !q('.wp-detail-card'), 'detail card to close on Escape', 2500)
-    await sleep(80)
+    await waitFor(() => document.activeElement === trigger, 'focus to return to ' + name, 1500)
     const current = document.activeElement
     return {
       closed: !q('.wp-detail-card'),
@@ -971,7 +1108,7 @@ function installPageHarness() {
       if (ok) {
         stable = {
           actors: buttons.length,
-          desks: qsa('.wp-desk-svg').length,
+          desks: stageDesks().length,
           rosterRows: rosterRows().length,
           rosterIds: rosterIds(),
           placements: placementsOf(map),
@@ -1026,7 +1163,7 @@ function installPageHarness() {
       if (ok) {
         stable = {
           actors: buttons.length,
-          desks: qsa('.wp-desk-svg').length,
+          desks: stageDesks().length,
           rosterRows: rosterRows().length,
           rosterIds: rosterIds(),
           placements: placementsOf(map),
@@ -1041,6 +1178,7 @@ function installPageHarness() {
     }, 'reduced-motion finish to settle with immediate removal/promotion', Math.max(TIMEOUT, 5000))
     return {
       mediaMatches: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      artStill: actorArt().length > 0 && actorArt().every(image => getComputedStyle(image).animationName === 'none'),
       beforeNonPresent,
       beforePhases: actorButtons().map(button => button.getAttribute('data-phase') ?? ''),
       charliePhases: unique(charliePhases),
@@ -1049,7 +1187,13 @@ function installPageHarness() {
     }
   }
 
-  window.__wpSmoke = { init, openDetail, closeDetail, roster, openHelp, closeHelp, finish, reduced }
+  async function touchRoster() {
+    await waitFor(() => window.matchMedia('(pointer: coarse)').matches, 'coarse pointer emulation')
+    const rows = rosterRows()
+    return rows.length === 10 && rows.every(row => row.getBoundingClientRect().height >= 44)
+  }
+
+  window.__wpSmoke = { init, fitPane, artwork, touchRoster, detailPoint, openDetail, closeDetail, roster, openHelp, closeHelp, finish, reduced }
 }
 
 function makeShimSource(timeoutMs) {
@@ -1150,6 +1294,10 @@ async function runSmoke({ browser, asarPath, options, root = ROOT }) {
   const clientPath = join(root, 'client.js')
   if (!existsSync(clientPath)) throw new Error('client.js not found at ' + clientPath)
   const clientSource = readFileSync(clientPath, 'utf8')
+  const artMatch = clientSource.match(/^\s*var ASSET_IMAGES = (\{[^\r\n]*\});$/m)
+  if (!artMatch) throw new Error('cannot read the inlined art from client.js')
+  const svgSource = (...path) => 'data:image/svg+xml;base64,' + readFileSync(join(root, ...path)).toString('base64')
+  const display = JSON.stringify({ icon: svgSource('icon.svg'), preview: svgSource('docs', 'preview.svg') })
   if (typeof WebSocket !== 'function' || typeof fetch !== 'function') {
     throw new SkipError(`Node ${process.version} needs global WebSocket and fetch (Node >= 22)`)
   }
@@ -1192,23 +1340,30 @@ async function runSmoke({ browser, asarPath, options, root = ROOT }) {
     if (!port) throw new SkipError('browser did not expose a DevTools port within the startup window')
     let targets
     try {
-      targets = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json()
+      targets = await (await fetch('http://127.0.0.1:' + port + '/json/list', { signal: AbortSignal.timeout(options.timeoutMs) })).json()
     } catch (error) {
       throw new SkipError('cannot query browser DevTools targets: ' + error.message)
     }
     const page = targets.find(target => target.type === 'page')
     if (!page?.webSocketDebuggerUrl) throw new SkipError('browser exposed no page target for CDP')
-    ws = new WebSocket(page.webSocketDebuggerUrl)
     await new Promise((resolveOpen, rejectOpen) => {
-      ws.onopen = resolveOpen
-      ws.onerror = () => rejectOpen(new Error('WebSocket connection failed'))
+      ws = new WebSocket(page.webSocketDebuggerUrl)
+      const timer = setTimeout(() => rejectOpen(new Error('DevTools connection timed out')), options.timeoutMs)
+      const settle = callback => {
+        clearTimeout(timer)
+        callback()
+      }
+      ws.onopen = () => settle(resolveOpen)
+      ws.onerror = () => settle(() => rejectOpen(new Error('DevTools WebSocket connection failed')))
+      ws.onclose = event => settle(() => rejectOpen(new Error('DevTools closed during connection (' + event.code + ')')))
     })
     let sequence = 0
     const pending = new Map()
     ws.onmessage = event => {
       const message = JSON.parse(event.data)
       if (message.id && pending.has(message.id)) {
-        const { resolveSend, rejectSend } = pending.get(message.id)
+        const { resolveSend, rejectSend, timer } = pending.get(message.id)
+        clearTimeout(timer)
         pending.delete(message.id)
         if (message.error) rejectSend(new Error(message.error.message ?? JSON.stringify(message.error)))
         else resolveSend(message.result)
@@ -1222,9 +1377,24 @@ async function runSmoke({ browser, asarPath, options, root = ROOT }) {
         cdpErrors.push(('console.error: ' + text).slice(0, 600))
       }
     }
+    ws.onclose = event => {
+      for (const { rejectSend, timer } of pending.values()) {
+        clearTimeout(timer)
+        rejectSend(new Error('DevTools closed before replying (' + event.code + ')'))
+      }
+      pending.clear()
+    }
     const send = (method, params = {}) => new Promise((resolveSend, rejectSend) => {
+      if (ws.readyState !== WebSocket.OPEN) {
+        rejectSend(new Error('DevTools disconnected before ' + method))
+        return
+      }
       const id = ++sequence
-      pending.set(id, { resolveSend, rejectSend })
+      const timer = setTimeout(() => {
+        pending.delete(id)
+        rejectSend(new Error('DevTools timed out waiting for ' + method))
+      }, options.timeoutMs * 3)
+      pending.set(id, { resolveSend, rejectSend, timer })
       ws.send(JSON.stringify({ id, method, params }))
     })
     const evaluate = async expression => {
@@ -1265,6 +1435,40 @@ async function runSmoke({ browser, asarPath, options, root = ROOT }) {
       throw new SkipError('headless page did not become ready' + (diagnostics ? ': ' + diagnostics.slice(0, 400) : ''))
     }
     const observed = {}
+    const clickActor = async (name, part) => {
+      const point = await evaluate(`window.__wpSmoke.detailPoint(${JSON.stringify(name)},${JSON.stringify(part)})`)
+      await send('Input.dispatchMouseEvent', { ...point, type: 'mousePressed', button: 'left', clickCount: 1 })
+      await send('Input.dispatchMouseEvent', { ...point, type: 'mouseReleased', button: 'left', clickCount: 1 })
+    }
+    const checkClicks = async () => {
+      const totals = { actorClicks: 0, labelClicks: 0, badgeClicks: 0 }
+      for (const width of PANE_WIDTHS) {
+        await evaluate(`window.__wpSmoke.fitPane(${width})`)
+        for (const name of observed.initial.actorNames) {
+          const parts = ['body', 'foot']
+          if (name === 'bravo' || name === 'foxtrot') parts.push('label', 'badge')
+          for (const part of parts) {
+            await clickActor(name, part)
+            const detail = await evaluate(`window.__wpSmoke.openDetail(${JSON.stringify(name)})`)
+              .catch(error => { throw new Error(`${width}px: ${name} ${part}: ${error.message}`) })
+            if (detail.name !== name) throw new Error(`${width}px: ${name} ${part} opened ${detail.name}`)
+            await evaluate(`window.__wpSmoke.closeDetail(${JSON.stringify(name)})`)
+            if (part === 'label') totals.labelClicks++
+            else if (part === 'badge') totals.badgeClicks++
+            else totals.actorClicks++
+          }
+        }
+      }
+      await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
+      try {
+        await evaluate('window.__wpSmoke.fitPane(300)')
+        totals.touchRoster = await evaluate('window.__wpSmoke.touchRoster()')
+      } finally {
+        await send('Emulation.setTouchEmulationEnabled', { enabled: false })
+        await evaluate('window.__wpSmoke.fitPane(1000)')
+      }
+      return totals
+    }
     const capture = async name => {
       if (!options.screenshots || !screenshotDir) return
       try {
@@ -1291,7 +1495,17 @@ async function runSmoke({ browser, asarPath, options, root = ROOT }) {
       for (const item of steps) {
         currentStep = item.step
         logStep('step', item.step)
+        if (item.step === 'openDetail') await clickActor('alpha', 'body')
         observed[item.key] = await evaluate(`window.__wpSmoke.${item.step}()`)
+        if (item.step === 'init') {
+          currentStep = 'artwork'
+          logStep('step', currentStep)
+          const argumentsList = [artMatch[1], display, ...[PANE_WIDTHS, POSE_TIMES, ACTOR_POINTS].map(value => JSON.stringify(value))]
+          observed.art = await evaluate('window.__wpSmoke.artwork(' + argumentsList.join(',') + ')')
+          currentStep = 'pointer'
+          logStep('step', currentStep)
+          Object.assign(observed.art, await checkClicks())
+        }
         if (item.screenshot) await capture(item.screenshot)
       }
       currentStep = 'reduced'

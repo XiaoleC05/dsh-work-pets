@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 校验 assets/manifest.json v2 与可选美术素材。只读，不生成或改写素材。
+// 校验 v3 清单与美术资源。只读。
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Work pets",
-    "description": "A 2.5D isometric animal office with six desks, a tea room, fitness corner, and lounge, driven by real agent states. Open it from the session header.",
+    "description": "Open the office using the door icon in the session header. Six animals show what your agents are doing in a 2.5D office with six desks and three standby spots. Use the duty roster to find agents who need a response or open their details.",
     "detail": "docs/DETAIL.md"
   },
   "doorOpen": "Open office",

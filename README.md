@@ -2,7 +2,9 @@
 
 DSH 右侧栏 2.5D 等距动物办公室与值班控制台：用真实会话状态驱动六个工位、三个候场位和运营台，并提供项目内的新建与恢复入口。
 
-> 兼容 DSH 0.3.0-rc.3 · 当前版本 0.4.0 · 源码 [XiaoleC05/dsh-work-pets](https://github.com/XiaoleC05/dsh-work-pets) · [变更日志](CHANGELOG.md) · [MIT 许可](LICENSE)
+> 版本 0.5.0 · DSH 0.3.0-rc.4 实测 · 源码 [XiaoleC05/dsh-work-pets](https://github.com/XiaoleC05/dsh-work-pets) · [变更日志](CHANGELOG.md) · [MIT 许可](LICENSE)
+
+0.5.0 提供正式房间、桌面遮挡层和六种动物的九种动作。打开会话标题栏的门图标，在右栏查看工位、候场和等待提醒。
 
 ## 版本演进
 
@@ -17,8 +19,6 @@ DSH 右侧栏 2.5D 等距动物办公室与值班控制台：用真实会话状�
 | 构建 | 单作用域拼接 | 确定性换行 + 素材校验 | 零依赖静态 ESM 打包器，模块独立作用域；构建后无需手工维护模块列表 |
 | 测试 | 86 项 | 114 项 | 控制台、空间调度、投影统计、打包器与浏览器冒烟脚本 |
 
-当前仓库的 2.5D 房间、桌子、候场区和角色仍是**代码生成的占位美术**，不是最终绘制稿；正式美术按要求留给外部交付。`stage.art`、`actors.*.art` 保持 `null`，没有新增美术素材。
-
 ## 功能
 
 ### 2.5D 舞台与空间调度
@@ -27,9 +27,9 @@ DSH 右侧栏 2.5D 等距动物办公室与值班控制台：用真实会话状�
 - 主智能体固定在主工位；子智能体按首次出现顺序获得工位。前 5 位入座，第 6–8 位在入口左侧候场区候场，第 9 位起进入队列。
 - 工位空出时，等待队列队首晋升；候场区空位由队列顺序补齐，已在座者不换桌。候场和晋升全程沿走廊图路线移动，不再直线穿过桌椅。
 - 角色身份绑定不可变物种 persona：根智能体为水豚，子智能体首次出现时按当前使用次数最少、平手按物种顺序分配（依次为猫头鹰、河狸、狐狸、青蛙、小鸭，之后循环）。晋升、离场、重入都不变色。
-- 桌子与角色按世界深度计算 z-index；移动中的角色用 WAAPI 跟随路线点更新遮挡；前景图、分区标签、Tooltip 固定在独立层级。
+- 桌子与角色按世界深度叠放。移动中的角色沿路线更新遮挡。房间前缘和 Tooltip 各有独立层级。
 - 动作由真实状态决定：思考、读取、写入、终端、联网、通用忙碌、等待、完成、失败；搜索类工具归入读取动作。
-- 等待用户处理时显示橙色 `!` 气泡、等待提醒与等待类型（批准 / 回答 / 计划确认 / 其他）。
+- 等待用户处理时显示橙色 `!` 气泡、等待提醒与等待类型（批准 / 回答 / 计划确认 / 其他）。点角色、气泡或名字可查看详情。触屏用户也可以直接点名册中的整行。
 
 ### 值班台
 
@@ -47,7 +47,7 @@ DSH 右侧栏 2.5D 等距动物办公室与值班控制台：用真实会话状�
 - 注册 DSH 原生快捷键 `workPets.focusRoster`：桌面三平台默认 `Ctrl/⌘ + Shift + F`，Web macOS/Windows 默认 `Ctrl/⌘ + Alt + F`（避开宿主 `session.fork` 占用的 Web `primary+shift+KeyF`），不绑定 Web Linux；仅页面区域生效；由 `ctx.shortcuts.register` 管理，若冲突或不可用则优雅隐藏。帮助面板读取 DSH 快捷键 catalog，用户改键后会显示实际键帽。
 - 所有新增控件使用 `:focus-visible` 焦点环与文字状态；不读取聊天输入、终端或编辑器的按键；帮助面板/搜索框消费 Esc 时 `preventDefault + stopPropagation`，详情卡忽略已被消费的 Esc。
 - `prefers-reduced-motion: reduce` 下停止动画与停留计时，直接落位或离场；隐藏页签/页面不可见时暂停 WAAPI 与 JS watchdog，恢复后从剩余时间继续。
-- 窄栏连续缩放（300px 右栏下舞台约 276×161）；极窄时非等待/未选中角色名字胶囊与分区标签隐藏，完整信息仍在 Tooltip、aria-label、名册和详情卡中。深色/浅色主题使用 DSH token，不再强制 `color-scheme:light`。
+- 窄栏连续缩放。300px 右栏的舞台约为 276×161。等待中和选中角色有空间时显示可点击的名字，标签避开其他角色。悬停、键盘聚焦或打开名册可查看完整名字。深色和浅色主题沿用 DSH 配色。
 
 ### 会话与项目
 
@@ -55,15 +55,13 @@ DSH 右侧栏 2.5D 等距动物办公室与值班控制台：用真实会话状�
 - 新建与恢复通过 DSH 的工作区和会话导航接口完成，遵循 DSH 的权限检查。
 - 真实状态边界：茶室、运动区、休息区只是环境分区，不凭空生成“摸鱼/健身”等角色行为；只有真实活跃智能体会出现在舞台或候场区。
 
-预览（占位美术，实际客户端渲染截图）：
-
-![2.5D 办公室与值班台预览](docs/preview.zh.png)
+![等距办公室和六种动物预览](docs/preview.svg)
 
 ## 安装
 
-本包在 Workbench 受管目录中（`work-pets`）。唯一安装源是独立仓库 GitHub Releases：tag `work-pets-v0.4.0`，资产 `dsh-work-pets-0.4.0.tgz`。
+在 DSH 的插件管理页选择「添加插件」，然后选择本地构建的 `dsh-work-pets-0.5.0.tgz`。开发时也可以选择仓库目录。已有本地链接安装时，重建客户端后重新加载已启用的 `work-pets`。
 
-已安装时在 Workbench 插件管理检查更新到 0.4.0；首次安装可从 Release 下载资产，在 DSH 的 Plugins 页面选择 Add plugin 选中该资产，或调用 `plugin_manager` 的 `install_bundle` 操作。开发时也可选择本目录。
+从 0.4.0 升级可保留现有配置和投影缓存。0.5.0 沿用 `workPets` 投影版本 3。
 
 从 0.3.0 升级：`workPets` 投影的 `stateVersion` 由 2 升到 3，DSH 会跳过版本不匹配的旧缓存并从会话日志重建该投影（依据安装版缓存源码；未在用户当前窗口实机重载验证）。
 
@@ -93,11 +91,9 @@ DSH 右侧栏 2.5D 等距动物办公室与值班控制台：用真实会话状�
 
 `assets/manifest.json` 为 v3：在 0.3 的舞台、分区、六工位、入口、角色色板与美术槽之上，新增 `navigation`（22 节点 / 21 边）与 `standby` 候场节点，新增 `standby` 分区。`seats[].species` 现在只作工位主题色，角色外观由 persona 决定。
 
-正式美术仍通过同样的可选槽接入，不需要改状态、座位或寻路逻辑：
+房间底图、透明前景和六张桌子共用 960×560 坐标。桌子与角色按世界深度排序。六个物种各有九张透明姿态图，使用同一脚底锚点，由客户端控制动作和暂停。
 
-- `stage.art.backdrop`：960×560 完整静态 2.5D 场景（不含角色，含六个工位、候场区与全部设施）。
-- `stage.art.foreground`：可选 960×560 透明前景，用于桌面前挡板等。
-- `actors.<species>.art.clips.<action>`：每物种、每动作透明动画帧（建议 344×440，动画 WebP/APNG，12–24 fps）；动作键 `think/read/write/terminal/net/work/wait/cheer/fail`。
+用 `npm.cmd run art:generate` 从本机绘制源码重新生成素材和预览。用 `npm.cmd run art:check` 核对仓库中的成品。
 
 完整坐标、节点表、对齐、层级、校验与替换步骤见 [docs/ART-CONTRACT.md](docs/ART-CONTRACT.md)。美术素材应原创，不复用或描摹腾讯 Marvis 的角色、图标、界面或商标。
 
@@ -106,19 +102,22 @@ DSH 右侧栏 2.5D 等距动物办公室与值班控制台：用真实会话状�
 ```powershell
 npm.cmd test
 npm.cmd run check
+npm.cmd run art:check
 npm.cmd run build
-node scripts/local-browser-regression.mjs   # 可选：本机 Edge/Chrome + DSH 安装版 React 19 冒烟，缺环境自动 SKIP
+node scripts/local-browser-regression.mjs --require --no-screenshots
+New-Item -ItemType Directory -Path dist -Force
+npm.cmd pack --ignore-scripts --pack-destination dist
 ```
 
 - `npm run build` 先运行只读的 `scripts/check-assets.mjs`（校验 manifest v3、素材引用、路径与 3 MiB 预算），再由 `scripts/build-client.mjs` 用零依赖打包器从 `src/client/client-runtime.js` 自动解析模块图并生成 `client.js`；无需手工维护模块列表。
 - 打包器只支持受控的具名静态 `import`/`export` 子集：模块各自独立作用域，缺导出、循环依赖、default/namespace/动态 import 等会在构建期带 `文件:行` 报错；不支持 `export const a = 1, b = 2` 多声明符。
 - `client.js` 在 LF/CRLF 检出下逐字节一致；`test/build-determinism.test.js` 与 `test/module-bundler.test.js` 覆盖打包确定性与作用域隔离。
 - 开发文档见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，记录模块图、状态机、投影字段与隐私边界。
-- 浏览器冒烟脚本可选；本机没有 DSH 安装包或 Edge/Chrome 时自动 `SKIP`，不进入发布包。
+- 浏览器回归从 DSH 安装包读取 React，在独立临时配置中运行真实客户端。指定 `--require` 时，缺少 DSH 安装包或 Edge/Chrome 会报告失败。脚本不进入安装包。
 
 ## 兼容性
 
-目标环境为 DSH 0.3.0-rc.3、Node.js 22；需要宿主的右侧栏槽位、工作区导航、会话导航、`ctx.shortcuts.register` 与快捷键 catalog 接口。集成测试覆盖槽位、标签页、快捷键注册/清理与投影 schema；浏览器走查使用与宿主同版本的 React 19 与真实客户端产物，未改动用户正在运行的 DSH 窗口。
+测试环境为 DSH 0.3.0-rc.4 和 Node.js 22。插件需要宿主的右侧栏槽位、工作区导航、会话导航及快捷键接口。集成测试覆盖槽位、快捷键与投影结构。浏览器回归使用与宿主同版本的 React 19 和实际构建产物。
 
 ## 卸载
 
@@ -136,4 +135,4 @@ node scripts/local-browser-regression.mjs   # 可选：本机 Edge/Chrome + DSH 
 
 ## 许可
 
-代码与代码生成的占位 2.5D 图形、截图采用 MIT 许可。见 [LICENSE](LICENSE)、[素材许可](docs/ART-LICENSE.md) 与 [CHANGELOG.md](CHANGELOG.md)；源码在 [XiaoleC05/dsh-work-pets](https://github.com/XiaoleC05/dsh-work-pets)。
+代码和原创美术采用 MIT 许可。见 [LICENSE](LICENSE) 与 [素材许可](docs/ART-LICENSE.md)。

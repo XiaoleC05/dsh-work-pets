@@ -18,8 +18,16 @@
     "wallHeight": 1.8,
     "slabHeight": 0.42,
     "art": {
-      "backdrop": null,
-      "foreground": null
+      "backdrop": "stage/backdrop.svg",
+      "foreground": "stage/foreground.svg",
+      "desks": {
+        "main": "stage/desks/main.svg",
+        "sub1": "stage/desks/sub1.svg",
+        "sub2": "stage/desks/sub2.svg",
+        "sub3": "stage/desks/sub3.svg",
+        "sub4": "stage/desks/sub4.svg",
+        "sub5": "stage/desks/sub5.svg"
+      }
     }
   },
   "zones": [
@@ -164,7 +172,19 @@
         "accent": "#e07055",
         "ink": "#3b2b24"
       },
-      "art": null
+      "art": {
+        "clips": {
+          "think": "actors/capybara/think.svg",
+          "read": "actors/capybara/read.svg",
+          "write": "actors/capybara/write.svg",
+          "terminal": "actors/capybara/terminal.svg",
+          "net": "actors/capybara/net.svg",
+          "work": "actors/capybara/work.svg",
+          "wait": "actors/capybara/wait.svg",
+          "cheer": "actors/capybara/cheer.svg",
+          "fail": "actors/capybara/fail.svg"
+        }
+      }
     },
     "owl": {
       "labelKey": "animal_owl",
@@ -176,7 +196,19 @@
         "accent": "#e28a4e",
         "ink": "#2f2925"
       },
-      "art": null
+      "art": {
+        "clips": {
+          "think": "actors/owl/think.svg",
+          "read": "actors/owl/read.svg",
+          "write": "actors/owl/write.svg",
+          "terminal": "actors/owl/terminal.svg",
+          "net": "actors/owl/net.svg",
+          "work": "actors/owl/work.svg",
+          "wait": "actors/owl/wait.svg",
+          "cheer": "actors/owl/cheer.svg",
+          "fail": "actors/owl/fail.svg"
+        }
+      }
     },
     "beaver": {
       "labelKey": "animal_beaver",
@@ -188,7 +220,19 @@
         "accent": "#4c9b8e",
         "ink": "#35251b"
       },
-      "art": null
+      "art": {
+        "clips": {
+          "think": "actors/beaver/think.svg",
+          "read": "actors/beaver/read.svg",
+          "write": "actors/beaver/write.svg",
+          "terminal": "actors/beaver/terminal.svg",
+          "net": "actors/beaver/net.svg",
+          "work": "actors/beaver/work.svg",
+          "wait": "actors/beaver/wait.svg",
+          "cheer": "actors/beaver/cheer.svg",
+          "fail": "actors/beaver/fail.svg"
+        }
+      }
     },
     "fox": {
       "labelKey": "animal_fox",
@@ -200,7 +244,19 @@
         "accent": "#d9534f",
         "ink": "#3e2a1f"
       },
-      "art": null
+      "art": {
+        "clips": {
+          "think": "actors/fox/think.svg",
+          "read": "actors/fox/read.svg",
+          "write": "actors/fox/write.svg",
+          "terminal": "actors/fox/terminal.svg",
+          "net": "actors/fox/net.svg",
+          "work": "actors/fox/work.svg",
+          "wait": "actors/fox/wait.svg",
+          "cheer": "actors/fox/cheer.svg",
+          "fail": "actors/fox/fail.svg"
+        }
+      }
     },
     "frog": {
       "labelKey": "animal_frog",
@@ -212,7 +268,19 @@
         "accent": "#e98169",
         "ink": "#283b2d"
       },
-      "art": null
+      "art": {
+        "clips": {
+          "think": "actors/frog/think.svg",
+          "read": "actors/frog/read.svg",
+          "write": "actors/frog/write.svg",
+          "terminal": "actors/frog/terminal.svg",
+          "net": "actors/frog/net.svg",
+          "work": "actors/frog/work.svg",
+          "wait": "actors/frog/wait.svg",
+          "cheer": "actors/frog/cheer.svg",
+          "fail": "actors/frog/fail.svg"
+        }
+      }
     },
     "duck": {
       "labelKey": "animal_duck",
@@ -224,7 +292,19 @@
         "accent": "#5b9fc4",
         "ink": "#44351f"
       },
-      "art": null
+      "art": {
+        "clips": {
+          "think": "actors/duck/think.svg",
+          "read": "actors/duck/read.svg",
+          "write": "actors/duck/write.svg",
+          "terminal": "actors/duck/terminal.svg",
+          "net": "actors/duck/net.svg",
+          "work": "actors/duck/work.svg",
+          "wait": "actors/duck/wait.svg",
+          "cheer": "actors/duck/cheer.svg",
+          "fail": "actors/duck/fail.svg"
+        }
+      }
     }
   }
 }
