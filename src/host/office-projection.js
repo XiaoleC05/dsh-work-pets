@@ -1,8 +1,8 @@
-/** `workPets` session projection: turn phase and tool category only, no payloads. */
+/** `workPets` session projection: turn identity/phase and tool category only, no payloads. */
 import { CATEGORY_PRIORITY, leadingCategory, toolCategory } from './tool-category.js'
 
 export const PROJECTION_KEY = 'workPets'
-export const STATE_VERSION = 1
+export const STATE_VERSION = 2
 /** Bounds the call table if results never arrive. */
 export const MAX_OPEN_CALLS = 32
 
@@ -23,7 +23,7 @@ export function endKind(reason) {
   }
 }
 
-const isTime = value => Number.isSafeInteger(value) && value >= 0
+const isNonNegativeSafeInt = value => Number.isSafeInteger(value) && value >= 0
 const nullable = check => value => value === null || check(value)
 
 function strictObject(fields, name) {
@@ -46,22 +46,24 @@ const isCalls = value => typeof value === 'object' && value !== null && !Array.i
 
 export const stateSchema = strictObject({
   turn: value => typeof value === 'boolean',
-  since: nullable(isTime),
+  turnId: isNonNegativeSafeInt,
+  since: nullable(isNonNegativeSafeInt),
   calls: isCalls,
   ended: nullable(value => END_KINDS.includes(value)),
-  endedAt: nullable(isTime),
+  endedAt: nullable(isNonNegativeSafeInt),
 }, 'workPets state')
 
 export const viewSchema = strictObject({
   active: value => typeof value === 'boolean',
-  since: nullable(isTime),
+  turnId: isNonNegativeSafeInt,
+  since: nullable(isNonNegativeSafeInt),
   tool: nullable(isCategory),
   parallel: value => Number.isSafeInteger(value) && value >= 0 && value <= MAX_OPEN_CALLS,
   ended: nullable(value => END_KINDS.includes(value)),
-  endedAt: nullable(isTime),
+  endedAt: nullable(isNonNegativeSafeInt),
 }, 'workPets view')
 
-const IDLE = Object.freeze({ turn: false, since: null, calls: Object.freeze({}), ended: null, endedAt: null })
+const IDLE = Object.freeze({ turn: false, turnId: 0, since: null, calls: Object.freeze({}), ended: null, endedAt: null })
 
 /** Initial state for an empty log. */
 export const init = () => IDLE
@@ -72,13 +74,14 @@ export const init = () => IDLE
  * @param {{type: string, time: number, data: any}} event - committed event.
  */
 export function apply(state, event) {
-  const time = isTime(event?.time) ? event.time : 0
+  const time = isNonNegativeSafeInt(event?.time) ? event.time : 0
   switch (event?.type) {
     case 'turn/start':
-      return { turn: true, since: time, calls: {}, ended: null, endedAt: null }
+      // turnId 只在开新回合时递增；同一毫秒内的连续回合仍可区分。
+      return { turn: true, turnId: state.turnId + 1, since: time, calls: {}, ended: null, endedAt: null }
     case 'turn/end':
       // since 保留回合开始时间，便于算本回合耗时。
-      return { turn: false, since: state.since, calls: {}, ended: endKind(event.data?.reason), endedAt: time }
+      return { turn: false, turnId: state.turnId, since: state.since, calls: {}, ended: endKind(event.data?.reason), endedAt: time }
     case 'tool/call': {
       const id = event.data?.callId
       if (!state.turn || typeof id !== 'string' || !CALL_ID.test(id) || id in state.calls) return state
@@ -106,6 +109,7 @@ export function view(state) {
   const categories = Object.values(state.calls)
   const next = {
     active: state.turn,
+    turnId: state.turnId,
     since: state.since,
     tool: state.turn ? leadingCategory(categories) : null,
     parallel: state.turn ? categories.length : 0,
