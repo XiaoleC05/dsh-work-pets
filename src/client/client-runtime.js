@@ -1,14 +1,24 @@
-import { actorAction, departure, nextTransition, sameOutcome, transitionPlan } from './motion.js'
+import { actorAction, departure, sameOutcome } from './motion.js'
 import { currentWorkspace, recentWorkspaceSessions } from './session-panel.js'
 import { childAddress } from './agent-tree.js'
 import { createOfficeStore, mergeCompletionNotices, pruneCompletionNotices, shouldOfferSessionJump, shouldShowCompletionNotice } from './office-store.js'
-import { planSeats } from './seat-plan.js'
 import { createTooltip } from './tooltip.js'
 import { polygonPoints, projectPoint, projectRect } from '../shared/iso.js'
-import { actorAnchor, actorArtPath, buildStageObjects, fitStageScale, travelPlan } from './stage-model.js'
+import { actorArtPath, buildStageObjects, depthZIndex, fitStageScale } from './stage-model.js'
+import { compileNavigation, planTravel, routeKeyframes, routePointAt } from './navigation.js'
 import { createDetailComponents } from './detail-card.js'
 import { formatDuration } from './constants.js'
 import { createController } from './office-controller.js'
+import { OFFICE_CSS } from './office-styles.js'
+import { summarizeDuty } from './duty-summary.js'
+import { createDutyBar, DUTY_BAR_CSS } from './duty-bar.js'
+import { buildRoster } from './roster-model.js'
+import { createDutyRoster, DUTY_ROSTER_CSS } from './duty-roster.js'
+import { clearActivityEntries, createActivityLog, reduceActivityLog } from './activity-log.js'
+import { createActivityFeed, ACTIVITY_FEED_CSS } from './activity-feed.js'
+import { nextRovingIndex } from './duty-keyboard.js'
+import { OFFICE_FOCUS_ROSTER_ID, createFocusRosterCommand } from './office-shortcuts.js'
+import { createShortcutHelp, SHORTCUT_HELP_CSS, SHORTCUT_HELP_PANEL_ID } from './shortcut-help.js'
 
 export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
   const h = React.createElement
@@ -22,12 +32,22 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
   const SCENE_W = STAGE.width
   const SCENE_H = STAGE.height
   const SEATS = MANIFEST.seats
+  const SEAT_BY_ID = new Map(SEATS.map(seat => [seat.id, seat]))
+  const SEAT_IDS = SEATS.map(seat => seat.id)
   const ZONES = MANIFEST.zones
   const ACTORS = MANIFEST.actors
   const ENTRANCE = MANIFEST.entrance
-  const TRANSITION_FALLBACK_MS = 2400
-  const REDUCED_TRANSITION_MS = 480
-  const SEAT_ORDER = new Map(SEATS.map((seat, index) => [seat.id, index]))
+  const NAV_GRAPH = compileNavigation(MANIFEST)
+  const STANDBY_IDS = Array.from(NAV_GRAPH.nodes.values())
+    .filter(node => node.kind === 'standby')
+    .map(node => node.id)
+  const MOVE_EASING = 'cubic-bezier(0.2, 0.72, 0.18, 1)'
+  const POSE_MS = 560
+  const DETAIL_ID = 'wp-office-detail'
+  const GLOBAL_SHORTCUT_KEYS = ['Ctrl/⌘', '+', 'Shift', '+', 'F']
+  const EMPTY_SHORTCUT_LIST = Object.freeze([])
+  const EMPTY_SHORTCUT_CATALOG = { getSnapshot: () => EMPTY_SHORTCUT_LIST, subscribe: () => () => {} }
+  const CONSOLE_CSS = DUTY_BAR_CSS + DUTY_ROSTER_CSS + ACTIVITY_FEED_CSS + SHORTCUT_HELP_CSS
   const FALLBACK_TONE = {
     fur: '#b88b67', furLight: '#e0bea0', furDark: '#7e5b40',
     belly: '#f5e6d6', accent: '#e07055', ink: '#3b2b24',
@@ -37,104 +57,98 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
     tea: { fill: '#d2e9dd', stroke: '#91bfa8', ink: '#4d7765' },
     fitness: { fill: '#dbe4f2', stroke: '#a5b8d8', ink: '#566b8e' },
     rest: { fill: '#f5dcd5', stroke: '#d9a79b', ink: '#916159' },
+    standby: { fill: '#e9e1f4', stroke: '#b4a5d0', ink: '#695b86' },
     entrance: { fill: '#f8e4d2', stroke: '#d7a680', ink: '#8a6047' },
   }
-  const { agentName, DetailCard, OverflowList } = createDetailComponents(
+  const { agentName, DetailCard } = createDetailComponents(
     React, MANIFEST, ASSET_IMAGES, formatDuration,
   )
+  const DutyBar = createDutyBar(React)
+  const DutyRoster = createDutyRoster(React)
+  const ActivityFeed = createActivityFeed(React)
+  const { ShortcutHelpButton, ShortcutHelpPanel } = createShortcutHelp(React)
   const srOnly = {
     position: 'absolute', width: 1, height: 1, padding: 0, margin: -1,
     overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', border: 0,
   }
   let officeController
+  let shortcutRegistered = false
+  const focusRosterHandlers = new Set()
 
   function img(path) { return path ? (ASSET_IMAGES[path] || '') : '' }
   function stagePoint(x, y, z = 0) { return projectPoint({ x, y, z }, PROJECTION) }
   function stageQuad(rect, z = 0) { return projectRect(rect, PROJECTION, z) }
   function points(quad, digits = 1) { return polygonPoints(quad, digits) }
 
-  const OFFICE_CSS = `
-.wp-office-scene{color-scheme:light}
-.wp-office-scene:focus,.wp-detail-card:focus{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
-.wp-stage-host{position:relative;width:100%;margin:0 auto}
-.wp-stage-frame{position:absolute;inset:0;border-radius:20px;overflow:hidden;border:1px solid rgba(130,101,74,.18);background:linear-gradient(155deg,#fbf6ef 0%,#f2e7da 55%,#e9dccb 100%);box-shadow:0 16px 38px rgba(86,59,37,.14),0 2px 6px rgba(86,59,37,.08)}
-.wp-stage-art{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block;pointer-events:none;user-select:none}
-.wp-backdrop-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.wp-stage-layer{position:absolute;inset:0;pointer-events:none}
-.wp-world-item{position:absolute;inset:0;pointer-events:none}
-.wp-desk-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block}
-.wp-zone-chip{position:absolute;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:999px;background:rgba(255,251,246,.86);border:1px solid rgba(120,90,62,.13);box-shadow:0 2px 8px rgba(72,49,31,.08);color:#6d5846;font-size:11px;font-weight:600;line-height:16px;letter-spacing:.02em;white-space:nowrap;pointer-events:none;transform:translateY(-50%)}
-.wp-zone-dot{width:6px;height:6px;border-radius:50%;display:inline-block}
-.wp-actor-button{position:absolute;background:transparent;border:0;padding:0;margin:0;border-radius:22px;cursor:pointer;font:inherit;color:inherit;pointer-events:auto;-webkit-tap-highlight-color:transparent}
-.wp-actor-button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
-.wp-actor-button:hover .wp-actor-visual,.wp-actor-button[data-selected=true] .wp-actor-visual{filter:drop-shadow(0 6px 8px rgba(86,55,34,.28)) brightness(1.03)}
-.wp-actor-button[data-selected=true]{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:1px;background:rgba(255,255,255,.16)}
-.wp-actor-visual{position:absolute;left:50%;width:0;height:0;transform-origin:0 0;pointer-events:none;transition:filter 160ms ease}
-.wp-actor-travel{position:absolute;left:0;bottom:0;width:0;height:0;transform-origin:0 0;animation-play-state:var(--wp-play,running)}
-.wp-actor-art{position:absolute;left:-43px;bottom:0;width:86px;height:110px;object-fit:contain;object-position:center bottom;display:block;pointer-events:none;user-select:none}
-.wp-actor-label{position:absolute;left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:5px;max-width:148px;padding:2px 8px;border-radius:999px;background:rgba(255,252,247,.94);border:1px solid rgba(108,80,56,.14);box-shadow:0 2px 7px rgba(66,44,28,.13);color:#4f3c2e;font-size:11px;font-weight:600;line-height:16px;white-space:nowrap;pointer-events:none}
-.wp-actor-label-text{overflow:hidden;text-overflow:ellipsis}
-.wp-actor-state{width:6px;height:6px;border-radius:50%;flex:none}
-.wp-clay{position:absolute;left:-44px;bottom:0;display:block;width:88px;height:112px;pointer-events:none;filter:drop-shadow(0 4px 5px rgba(80,52,32,.16))}
-.wp-clay-shadow{position:absolute;left:13px;bottom:-2px;width:62px;height:16px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(74,50,32,.32),rgba(74,50,32,0) 70%);z-index:0}
-.wp-clay-body{position:absolute;left:18px;bottom:8px;width:52px;height:58px;border-radius:48% 48% 42% 42% / 42% 42% 58% 58%;background:radial-gradient(circle at 36% 24%,var(--wp-fur-light),var(--wp-fur) 58%,var(--wp-fur-dark));box-shadow:inset -5px -7px 10px rgba(50,30,18,.15),inset 4px 4px 8px rgba(255,255,255,.22);z-index:1}
-.wp-clay-belly{position:absolute;left:15px;bottom:7px;width:22px;height:31px;border-radius:50%;background:var(--wp-belly);opacity:.88}
-.wp-clay-head{position:absolute;left:7px;bottom:48px;width:74px;height:58px;border-radius:50% 50% 46% 46% / 52% 52% 48% 48%;background:radial-gradient(circle at 36% 24%,var(--wp-fur-light),var(--wp-fur) 65%,var(--wp-fur-dark));box-shadow:inset -6px -8px 10px rgba(50,30,18,.12),inset 4px 4px 8px rgba(255,255,255,.26);z-index:2}
-.wp-clay-ear{position:absolute;top:-5px;width:20px;height:22px;border-radius:50%;background:var(--wp-fur-dark);box-shadow:inset 0 2px 4px rgba(255,255,255,.2)}
-.wp-clay-ear-a{left:6px}.wp-clay-ear-b{right:6px}
-.wp-clay-eye{position:absolute;top:26px;width:6px;height:8px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 14%,var(--wp-ink) 20%);z-index:2;animation:wp-blink 5.6s ease-in-out infinite}
-.wp-clay-eye-a{left:18px}.wp-clay-eye-b{right:18px}
-.wp-clay-muzzle{position:absolute;left:22px;bottom:8px;width:30px;height:19px;border-radius:50%;background:var(--wp-belly);opacity:.96;z-index:1}
-.wp-clay-nose{position:absolute;left:10px;top:4px;width:10px;height:6px;border-radius:50%;background:var(--wp-ink);opacity:.82}
-.wp-clay-cheek{position:absolute;bottom:17px;width:10px;height:6px;border-radius:50%;background:rgba(226,112,92,.36);z-index:2}
-.wp-clay-cheek-a{left:6px}.wp-clay-cheek-b{right:6px}
-.wp-clay-scarf{position:absolute;left:15px;bottom:44px;width:58px;height:13px;border-radius:8px;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 40%),var(--wp-accent);box-shadow:inset 0 -3px 4px rgba(65,28,20,.2),0 2px 3px rgba(65,38,22,.18);z-index:3}
-.wp-clay-scarf::after{content:'';position:absolute;right:5px;bottom:-10px;width:10px;height:16px;border-radius:4px;background:var(--wp-accent);transform:rotate(-8deg);box-shadow:inset -2px -2px 3px rgba(65,28,20,.18)}
-.wp-clay-paw{position:absolute;bottom:24px;width:15px;height:11px;border-radius:50%;background:var(--wp-fur-dark);z-index:3}
-.wp-clay-paw-a{left:12px}.wp-clay-paw-b{right:12px}
-.wp-clay-prop{display:none;position:absolute;left:19px;bottom:31px;width:50px;height:26px;border-radius:6px;border:2px solid #d9c2a8;background:linear-gradient(90deg,#fff9ee 0 48%,#d9c8b4 49% 51%,#fff9ee 52% 100%);box-shadow:0 3px 5px rgba(70,45,25,.16);z-index:4;transform:rotate(-2deg)}
-.wp-clay-bubble{display:none;position:absolute;right:-2px;top:-6px;min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:12px;border:2px solid #fff8ef;background:#ee8a3c;color:#fff;font-size:14px;font-weight:800;line-height:18px;text-align:center;box-shadow:0 3px 6px rgba(84,45,20,.22);z-index:5}
-.wp-clay[data-species="fox"] .wp-clay-ear{border-radius:5px 70% 5px 70%;transform:rotate(42deg);top:-2px;width:22px;height:24px}
-.wp-clay[data-species="owl"] .wp-clay-ear{width:24px;height:24px;top:-7px}
-.wp-clay[data-species="frog"] .wp-clay-ear{width:16px;height:16px;top:-5px;background:var(--wp-fur)}
-.wp-clay[data-species="duck"] .wp-clay-ear{width:14px;height:14px;top:0}
-.wp-clay[data-action="think"] .wp-clay-head{animation:wp-think 2.4s ease-in-out infinite}
-.wp-clay[data-action="think"] .wp-clay-bubble{display:block;background:#fffaf0;color:#8a6a52;border-color:#ead8c4;animation:wp-bubble 2.2s ease-in-out infinite}
-.wp-clay[data-action="wait"] .wp-clay-bubble{display:block;animation:wp-bubble 1.25s ease-in-out infinite}
-.wp-clay[data-action="wait"] .wp-clay-head{animation:wp-wait-head 1.6s ease-in-out infinite}
-.wp-clay[data-action="read"] .wp-clay-prop{display:block}
-.wp-clay[data-action="read"] .wp-clay-head{animation:wp-read 2.8s ease-in-out infinite}
-.wp-clay[data-action="write"] .wp-clay-paw-a,.wp-clay[data-action="terminal"] .wp-clay-paw-a{animation:wp-type 360ms ease-in-out infinite alternate}
-.wp-clay[data-action="write"] .wp-clay-paw-b,.wp-clay[data-action="terminal"] .wp-clay-paw-b{animation:wp-type 360ms ease-in-out 180ms infinite alternate}
-.wp-clay[data-action="write"] .wp-clay-head,.wp-clay[data-action="terminal"] .wp-clay-head{animation:wp-nod 1.2s ease-in-out infinite}
-.wp-clay[data-action="net"] .wp-clay-head{animation:wp-net 1.8s ease-in-out infinite}
-.wp-clay[data-action="work"] .wp-clay-body{animation:wp-bob 1.8s ease-in-out infinite}
-.wp-clay[data-action="cheer"] .wp-clay-head{animation:wp-cheer-head .56s ease-out 1 both}
-.wp-clay[data-action="fail"] .wp-clay-head{animation:wp-fail-head .56s ease-out 1 both}
-.wp-clay[data-action="fail"] .wp-clay-body{filter:saturate(.86)}
-.wp-clay,.wp-clay *,.wp-actor-travel{animation-play-state:var(--wp-play,running)}
-.wp-door:hover,.wp-overflow-button:hover,.wp-session-button:hover,.wp-session-button:focus-visible,.wp-start-button:hover{background:var(--dsw-alias-bg-hover)!important}
-.wp-door:focus-visible,.wp-overflow-button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
-.wp-door[aria-pressed=true]{background:var(--dsw-alias-bg-hover)!important;color:var(--dsw-alias-state-business-primary)!important}
-.wp-session-button:hover{filter:brightness(.98)}
-@keyframes wp-enter{0%{opacity:0;transform:translate3d(var(--wp-travel-x),var(--wp-travel-y),0) scale(.74)}12%{opacity:1}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
-@keyframes wp-leave{0%{opacity:1;transform:translate3d(0,0,0) scale(1)}82%{opacity:.55}100%{opacity:0;transform:translate3d(var(--wp-travel-x),var(--wp-travel-y),0) scale(.76)}}
-@keyframes wp-cheer{0%,100%{transform:translateY(0)}32%{transform:translateY(-13px)}58%{transform:translateY(2px) scaleY(.96)}78%{transform:translateY(-4px)}}
-@keyframes wp-fail{0%,100%{transform:translateY(0) rotate(0)}42%{transform:translateY(5px) rotate(-2deg)}72%{transform:translateY(2px) rotate(1deg)}}
-@keyframes wp-think{0%,100%{transform:rotate(0) translateY(0)}50%{transform:rotate(-3deg) translateY(-1px)}}
-@keyframes wp-wait-head{0%,100%{transform:rotate(0)}50%{transform:rotate(3deg)}}
-@keyframes wp-read{0%,100%{transform:translateY(0)}50%{transform:translateY(1.5px)}}
-@keyframes wp-nod{0%,100%{transform:translateY(0)}50%{transform:translateY(1.6px)}}
-@keyframes wp-type{from{transform:translateY(0)}to{transform:translateY(-3px)}}
-@keyframes wp-net{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
-@keyframes wp-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
-@keyframes wp-bubble{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-2px) scale(1.06)}}
-@keyframes wp-blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.12)}}
-@keyframes wp-cheer-head{0%,100%{transform:translateY(0) rotate(0)}45%{transform:translateY(-4px) rotate(3deg)}}
-@keyframes wp-fail-head{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(4px) rotate(-4deg)}}
-@media(pointer:coarse){.wp-door{min-width:44px!important;min-height:44px!important}}
-@media(prefers-reduced-motion:reduce){.wp-clay,.wp-clay *,.wp-actor-travel{animation:none!important}.wp-actor-visual{transition:none!important}.wp-door{transition:none!important}}
-`
+  function isEditableTarget(target) {
+    if (!target || typeof target !== 'object') return false
+    const tag = typeof target.tagName === 'string' ? target.tagName.toUpperCase() : ''
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
+    if (target.isContentEditable === true) return true
+    if (typeof target.getAttribute === 'function') {
+      const editable = target.getAttribute('contenteditable')
+      if (editable === '' || editable === 'true' || editable === 'plaintext-only') return true
+    }
+    if (typeof target.closest === 'function') {
+      try { if (target.closest('.xterm')) return true } catch { /* synthetic target */ }
+    }
+    return false
+  }
+
+  function samePlacement(left, right) {
+    if (!left || !right || left.kind !== right.kind) return false
+    if (left.kind === 'seat') return left.seatId === right.seatId
+    if (left.kind === 'standby') return left.spotId === right.spotId
+    return left.kind === 'entrance'
+  }
+
+  function placementAnchor(placement) {
+    if (!placement) return null
+    let world = null
+    if (placement.kind === 'seat') {
+      const seat = SEAT_BY_ID.get(placement.seatId)
+      world = seat ? seat.cell : null
+    } else if (placement.kind === 'standby') {
+      const node = NAV_GRAPH.nodes.get(placement.spotId)
+      world = node ?? null
+    } else if (placement.kind === 'entrance') {
+      world = ENTRANCE
+    }
+    if (!world) return null
+    return stagePoint(world.x, world.y, 0)
+  }
+
+  function placementForOffice(office, id) {
+    const placements = office?.placements
+    if (placements?.seats) {
+      for (const seatId of SEAT_IDS) {
+        if (placements.seats[seatId] === id) return { kind: 'seat', seatId }
+      }
+    }
+    if (placements?.standby) {
+      for (const spotId of STANDBY_IDS) {
+        if (placements.standby[spotId] === id) return { kind: 'standby', spotId }
+      }
+    }
+    if (!placements && office?.seats) {
+      for (const seatId of SEAT_IDS) {
+        if (office.seats[seatId] === id) return { kind: 'seat', seatId }
+      }
+    }
+    return null
+  }
+
+  function waitKindText(activity, t) {
+    const kind = activity?.waitKind
+    return typeof kind === 'string' && ['approval', 'question', 'plan-review', 'other'].includes(kind)
+      ? t('waitKind_' + kind) : null
+  }
+
+  function routeBetween(from, to) {
+    if (!from || !to) return null
+    if (samePlacement(from, to)) return null
+    return planTravel(NAV_GRAPH, from, to)
+  }
 
   function useSnapshot(store) {
     const subscribe = React.useCallback(listener => store.subscribe(listener), [store])
@@ -142,8 +156,16 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
     return React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
   }
 
+  function useShortcutCatalog(source) {
+    const catalog = source && typeof source.getSnapshot === 'function' && typeof source.subscribe === 'function'
+      ? source : EMPTY_SHORTCUT_CATALOG
+    const subscribe = React.useCallback(listener => catalog.subscribe(listener), [catalog])
+    const getSnapshot = React.useCallback(() => catalog.getSnapshot(), [catalog])
+    return React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  }
+
   function OfficeStyles() {
-    return h('style', null, OFFICE_CSS + officeTooltip.CSS)
+    return h('style', null, OFFICE_CSS + CONSOLE_CSS + officeTooltip.CSS)
   }
 
   function useMotion() {
@@ -206,7 +228,7 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
           d: 'M4 14V2h8v12M2 14h12', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round',
           strokeLinejoin: 'round',
         }), h('path', {
-          d: panel, fill: isVisible ? 'var(--dsw-alias-state-business-primary)' : 'none',
+          d: panel, fill: isVisible ? 'var(--dsw-alias-brand-primary, var(--dsw-alias-state-business-primary))' : 'none',
           stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round',
           strokeLinejoin: 'round',
         }), h('circle', {
@@ -243,43 +265,191 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
   }
 
   function ActorNode(props) {
-    const { object, scale, t, select, selected, onTransitionEnd, visible, motion, arrivalDelay } = props
-    const { seat, item } = object
-    const transition = item.transition
-    const action = actorAction(item.activity.action, transition)
-    const actionKey = item.activity.action === 'leave' ? 'leaving' : item.activity.action
+    const { object, scale, t, select, selected, onMotionDone, visible, motion, rovingId, actorIndex, onActorFocus } = props
+    const { item, species } = object
+    const phase = item.phase || 'present'
+    const activity = item.activity || {}
+    const moving = phase === 'enter' || phase === 'promote' || phase === 'leave'
+    const leaving = phase === 'leave'
+    const pose = phase === 'cheer' || phase === 'fail' ? phase : null
+    const action = pose ?? actorAction(activity.action === 'idle' ? 'think' : activity.action, leaving ? 'leave' : undefined)
+    const actionKey = leaving ? 'leaving' : (pose ?? activity.action)
     const name = agentName(item.agent, t)
-    const label = name + ' — ' + t(actionKey)
-    const tone = ACTORS[seat.species]?.tone ?? FALLBACK_TONE
-    const anchor = actorAnchor(seat, PROJECTION)
-    const travel = travelPlan(seat, MANIFEST)
-    const delay = transition === 'enter' ? arrivalDelay : 0
-    const plan = transitionPlan(transition, motion.reduced, delay)
+    const waitKind = waitKindText(activity, t)
+    const label = name + ' — ' + t(actionKey) + (waitKind ? ' · ' + waitKind : '')
+    const tone = ACTORS[species]?.tone ?? FALLBACK_TONE
+    const anchor = object.anchor
+    const baseX = anchor.x * scale
+    const baseY = anchor.y * scale
     const playState = motion.pageVisible && visible ? 'running' : 'paused'
-    const clipRef = actorArtPath(MANIFEST, seat.species, action)
+    const clipRef = actorArtPath(MANIFEST, species, action)
     const clip = img(clipRef)
     const buttonWidth = Math.max(56, 96 * scale)
     const actorHeight = 112 * scale
     const groundInset = Math.max(2, 4 * scale)
     const buttonHeight = Math.max(78, actorHeight + 34)
     // 窄栏缩放很小时，名字胶囊会互相压住；只保留等待/选中者的标签，完整名称仍在 aria-label 与 Tooltip 里。
-    const showLabel = scale >= 0.48 || item.activity.waiting || selected
-    const statusColor = item.activity.waiting ? '#e98a36'
-      : transition === 'cheer' ? '#3d9d6d'
-        : transition === 'fail' ? '#d6534a'
-          : tone.accent
+    const showLabel = scale >= 0.48 || activity.waiting || selected
+    const statusColor = pose === 'cheer' ? '#3d9d6d'
+      : pose === 'fail' ? '#d6534a'
+        : activity.waiting ? '#e98a36'
+          : Number.isSafeInteger(activity.failedCount) && activity.failedCount > 0 ? '#d6534a' : tone.accent
+    const agentId = item.agent?.id ?? object.agentId
+    const token = item.token
+    const route = item.route
+    const buttonRef = React.useRef(null)
+    const animRef = React.useRef(null)
+    const depthKickRef = React.useRef(null)
+    const poseClockRef = React.useRef({ token: null, elapsed: 0, startedAt: null })
+    const doneRef = React.useRef(onMotionDone)
+    doneRef.current = onMotionDone
+    const motionMetaRef = React.useRef(null)
+    motionMetaRef.current = {
+      route, moving, leaving, scale, durationMs: route?.durationMs ?? 0,
+    }
+    const poseAnimationName = pose === 'cheer' ? 'wp-cheer' : pose === 'fail' ? 'wp-fail' : 'none'
+
+    React.useEffect(() => {
+      if (!moving || motion.reduced) return undefined
+      const el = buttonRef.current
+      const currentRoute = motionMetaRef.current.route
+      const currentBaseId = motionMetaRef.current.leaving ? currentRoute?.from : currentRoute?.to
+      if (!el || !currentRoute || typeof el.animate !== 'function') {
+        const timer = setTimeout(() => doneRef.current(agentId, token), 0)
+        return () => clearTimeout(timer)
+      }
+      let animation = null
+      try {
+        const frames = routeKeyframes(currentRoute, currentBaseId, motionMetaRef.current.scale)
+        if (!frames) throw new Error('route keyframes unavailable')
+        animation = el.animate(frames, {
+          duration: Math.max(1, currentRoute.durationMs), easing: MOVE_EASING, fill: 'both',
+        })
+      } catch {
+        const timer = setTimeout(() => doneRef.current(agentId, token), 0)
+        return () => clearTimeout(timer)
+      }
+      animRef.current = animation
+      let stopped = false
+      let finished = false
+      let rafId = 0
+      const updateDepth = () => {
+        try {
+          const progress = animation.effect?.getComputedTiming?.().progress
+          const point = routePointAt(currentRoute, progress == null ? 0 : progress)
+          if (!point) return
+          const depth = (point.y - PROJECTION.originY) / (PROJECTION.tileHeight / 2) + 0.02
+          el.style.zIndex = String(depthZIndex(depth))
+        } catch { /* synthetic animation */ }
+      }
+      const tick = () => {
+        rafId = 0
+        if (stopped || finished) return
+        if (animation.playState !== 'running') return
+        updateDepth()
+        rafId = requestAnimationFrame(tick)
+      }
+      const kickDepth = () => {
+        if (stopped || finished || rafId !== 0) return
+        if (typeof requestAnimationFrame !== 'function') return
+        if (animation.playState === 'running') rafId = requestAnimationFrame(tick)
+      }
+      depthKickRef.current = kickDepth
+      kickDepth()
+      const finish = () => {
+        if (stopped || finished) return
+        finished = true
+        doneRef.current(agentId, token)
+      }
+      animation.finished.then(finish).catch(() => {})
+      return () => {
+        stopped = true
+        if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId)
+        try { animation.cancel() } catch { /* ignore */ }
+        if (animRef.current === animation) animRef.current = null
+        if (depthKickRef.current === kickDepth) depthKickRef.current = null
+      }
+    }, [agentId, token, phase, moving, motion.reduced])
+
+    React.useEffect(() => {
+      if (!moving || motion.reduced) return undefined
+      const animation = animRef.current
+      if (!animation) return undefined
+      let timer = null
+      if (motion.pageVisible && visible) {
+        try { animation.play() } catch { /* ignore */ }
+        if (typeof depthKickRef.current === 'function') depthKickRef.current()
+        const elapsed = Number(animation.currentTime) || 0
+        const duration = motionMetaRef.current.durationMs || 0
+        timer = setTimeout(() => doneRef.current(agentId, token), Math.max(0, duration + 250 - elapsed))
+      } else {
+        try { animation.pause() } catch { /* ignore */ }
+      }
+      return () => { if (timer !== null) clearTimeout(timer) }
+    }, [agentId, token, phase, moving, motion.reduced, motion.pageVisible, visible])
+
+    React.useEffect(() => {
+      if (!moving) return
+      const animation = animRef.current
+      const currentRoute = motionMetaRef.current.route
+      if (!animation || !currentRoute) return
+      const currentBaseId = motionMetaRef.current.leaving ? currentRoute.from : currentRoute.to
+      try {
+        const frames = routeKeyframes(currentRoute, currentBaseId, scale)
+        if (frames) animation.effect.setKeyframes(frames)
+      } catch { /* ignore */ }
+    }, [scale, agentId, token, phase, moving])
+
+    React.useEffect(() => {
+      const clock = poseClockRef.current
+      if (!pose || motion.reduced) {
+        clock.token = null
+        clock.elapsed = 0
+        clock.startedAt = null
+        return undefined
+      }
+      const now = Date.now()
+      if (clock.token !== token) {
+        clock.token = token
+        clock.elapsed = 0
+        clock.startedAt = null
+      }
+      if (!(motion.pageVisible && visible)) {
+        if (clock.startedAt !== null) {
+          clock.elapsed = Math.min(POSE_MS, clock.elapsed + Math.max(0, now - clock.startedAt))
+          clock.startedAt = null
+        }
+        return undefined
+      }
+      if (clock.startedAt === null) clock.startedAt = now
+      const remaining = Math.max(0, POSE_MS - clock.elapsed - Math.max(0, now - clock.startedAt))
+      const timer = setTimeout(() => {
+        clock.elapsed = POSE_MS
+        clock.startedAt = null
+        doneRef.current(agentId, token)
+      }, remaining)
+      return () => clearTimeout(timer)
+    }, [pose, agentId, token, motion.reduced, motion.pageVisible, visible])
+
     const children = []
     children.push(h(OfficeTooltip, {
       key: 'button', label, side: 'top', align: 'center', delayMs: 250, maxWidth: 260,
+      disabled: moving,
     }, h('button', {
+      ref: buttonRef,
       className: 'wp-actor-button', type: 'button',
-      onClick: event => select(item.agent.id, event.currentTarget),
+      onClick: event => select(agentId, event.currentTarget),
+      onFocus: () => { if (typeof onActorFocus === 'function') onActorFocus(agentId) },
       'aria-label': label, 'data-selected': selected ? 'true' : undefined,
-      'data-action': action,
+      'data-action': action, 'data-phase': phase,
+      'data-wp-actor-index': String(actorIndex ?? 0),
+      'data-wp-placement': object.placement?.kind ?? '',
+      tabIndex: agentId === rovingId ? 0 : -1,
       style: {
-        left: anchor.x * scale - buttonWidth / 2,
-        top: anchor.y * scale - (buttonHeight - groundInset),
+        left: baseX - buttonWidth / 2,
+        top: baseY - (buttonHeight - groundInset),
         width: buttonWidth, height: buttonHeight,
+        zIndex: object.zIndex,
         '--wp-play': playState,
       },
     },
@@ -295,19 +465,17 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
       style: { bottom: groundInset, transform: 'scale(' + scale + ')' },
     }, h('span', {
       className: 'wp-actor-travel',
+      'data-pose': pose || undefined,
       style: {
-        '--wp-travel-x': travel.dx.toFixed(2) + 'px',
-        '--wp-travel-y': travel.dy.toFixed(2) + 'px',
-        animation: plan.animation,
+        animationName: poseAnimationName,
+        animationDuration: POSE_MS + 'ms',
+        animationTimingFunction: 'cubic-bezier(0.3, 0.7, 0.2, 1)',
+        animationFillMode: 'both',
+        animationPlayState: playState,
       },
-      onAnimationEnd: plan.name ? event => {
-        if (event.target === event.currentTarget && event.animationName === plan.name) {
-          onTransitionEnd(item.agent.id, transition)
-        }
-      } : undefined,
     }, clip
       ? h('img', { className: 'wp-actor-art', src: clip, alt: '', draggable: false })
-      : h(FallbackFigure, { species: seat.species, tone, action }))))))
+      : h(FallbackFigure, { species, tone, action }))))))
     return h('div', { className: 'wp-world-item', 'data-object': object.key }, children)
   }
 
@@ -322,7 +490,7 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
   }
 
   function DeskNode(props) {
-    const { seat, occupied } = props
+    const { seat, occupied, zIndex } = props
     const d = seat.desk
     const tone = ACTORS[seat.species]?.tone ?? FALLBACK_TONE
     const z = d.height
@@ -367,6 +535,7 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
       h('svg', {
         className: 'wp-desk-svg', viewBox: '0 0 ' + SCENE_W + ' ' + SCENE_H,
         preserveAspectRatio: 'none', focusable: 'false',
+        style: { zIndex },
       },
       h('ellipse', {
         cx: center.x, cy: center.y + 2, rx: 61, ry: 9,
@@ -736,8 +905,8 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
             : item.statusKey === 'sessionFailed'
               ? 'var(--dsw-alias-state-error-primary)'
               : item.statusKey === 'sessionRunning'
-                ? 'var(--dsw-alias-state-business-primary)'
-                : 'var(--dsw-alias-label-tertiary)',
+                ? 'var(--dsw-alias-brand-primary, var(--dsw-alias-state-business-primary))'
+                : 'var(--dsw-alias-state-idle-primary, var(--dsw-alias-label-tertiary))',
         },
       }),
       h('span', {
@@ -784,25 +953,45 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
   }
 
   function OfficeScene(props) {
-    const { sessionId, sessions, sessionStatus, workspaces, uiWorkspace, t, tab } = props
+    const { sessionId, sessions, sessionStatus, workspaces, uiWorkspace, t, tab, shortcutsCatalog } = props
     const [scale, setScale] = React.useState(1)
     const [selectedId, setSelectedId] = React.useState(null)
-    const [transitions, setTransitions] = React.useState(() => new Map())
+    const [focusedActorId, setFocusedActorId] = React.useState(null)
     const [completionNotices, setCompletionNotices] = React.useState([])
+    const [motionVersion, setMotionVersion] = React.useState(0)
+    const [activityLog, setActivityLog] = React.useState(() => createActivityLog())
+    const [helpOpen, setHelpOpen] = React.useState(false)
     const returnFocusRef = React.useRef(null)
+    const helpButtonRef = React.useRef(null)
+    const helpOpenerRef = React.useRef(null)
+    const helpPanelRef = React.useRef(null)
+    const searchInputRef = React.useRef(null)
     const departed = React.useRef(new Map())
     const noticeSequence = React.useRef(0)
+    const tokenSequence = React.useRef(0)
+    const recordsRef = React.useRef(new Map())
+    const previous = React.useRef(null)
+    const lastActorIndexRef = React.useRef(0)
+    const reducedRef = React.useRef(false)
     const motion = useMotion()
+    reducedRef.current = motion.reduced
+    const shortcutCatalog = useShortcutCatalog(shortcutsCatalog)
+    const catalogAvailable = Array.isArray(shortcutCatalog) && shortcutCatalog.length > 0
+    const shortcutEntry = catalogAvailable
+      ? shortcutCatalog.find(entry => entry?.id === OFFICE_FOCUS_ROSTER_ID) : null
+    const shortcutKeys = shortcutEntry
+      ? (Array.isArray(shortcutEntry.keys) && shortcutEntry.keys.length > 0 ? shortcutEntry.keys : null)
+      : (catalogAvailable ? null : (shortcutRegistered ? GLOBAL_SHORTCUT_KEYS : null))
+    const bumpMotion = React.useCallback(() => setMotionVersion(value => value + 1), [])
+    const handleActorFocus = React.useCallback(id => {
+      setFocusedActorId(current => current === id ? current : id)
+    }, [])
     const officeStore = React.useMemo(
-      () => createOfficeStore(sessionId, sessions, sessionStatus), [sessionId, sessions, sessionStatus])
+      () => createOfficeStore(sessionId, sessions, sessionStatus, { manifest: MANIFEST }),
+      [sessionId, sessions, sessionStatus],
+    )
     const office = React.useSyncExternalStore(officeStore.subscribe, officeStore.getSnapshot, officeStore.getSnapshot)
     const rootId = office.rootId
-    const seatRef = React.useRef({ rootId: null, seats: {} })
-    const agentIds = Array.from(office.busy.keys()).filter(id => id !== rootId)
-    const planned = planSeats(seatRef.current.rootId === rootId ? seatRef.current.seats : {}, agentIds)
-    const seatMap = { main: office.busy.has(rootId) ? rootId : null, ...planned.seats }
-    seatRef.current = { rootId, seats: planned.seats }
-    const previous = React.useRef(null)
     const selectAgent = React.useCallback((id, trigger) => {
       returnFocusRef.current = trigger
       setSelectedId(id)
@@ -812,6 +1001,21 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
       officeController.report(sessionId, tab.id, tab.visible)
       return () => officeController.report(sessionId, tab.id, false)
     }, [sessionId, tab.id, tab.visible])
+
+    React.useEffect(() => {
+      if (!tab.visible) return undefined
+      const handler = {
+        available: () => Boolean(searchInputRef.current && typeof searchInputRef.current.focus === 'function'),
+        focus: () => {
+          const input = searchInputRef.current
+          if (!input || typeof input.focus !== 'function') return false
+          input.focus()
+          return true
+        },
+      }
+      focusRosterHandlers.add(handler)
+      return () => { focusRosterHandlers.delete(handler) }
+    }, [tab.visible])
 
     const sceneRef = React.useRef(null)
     const stageHostRef = React.useRef(null)
@@ -829,50 +1033,161 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
     }, [])
     const stageHeight = Math.max(1, Math.round(SCENE_H * scale))
 
-    React.useEffect(() => {
-      const before = previous.current
-      previous.current = office
-      if (!before) return
-      if (before.rootId !== office.rootId) {
-        departed.current.clear()
-        setTransitions(new Map())
-        setCompletionNotices([])
-        setSelectedId(null)
+    const completeMotion = React.useCallback((id, token) => {
+      const records = recordsRef.current
+      const record = records.get(id)
+      if (!record || record.token !== token) return
+      if (record.phase === 'enter' || record.phase === 'promote') {
+        record.phase = 'present'
+        record.route = null
+        record.fromPlacement = null
+        record.token = ++tokenSequence.current
+        bumpMotion()
         return
       }
-      for (const [id] of office.busy) {
+      if (record.phase === 'cheer' || record.phase === 'fail') {
+        record.phase = 'leave'
+        record.fromPlacement = record.placement
+        record.route = planTravel(NAV_GRAPH, record.placement, { kind: 'entrance' })
+        record.activity = {
+          ...record.activity, active: false, action: 'leave', waiting: false, waitKind: null, parallel: 0,
+        }
+        record.token = ++tokenSequence.current
+        bumpMotion()
+        return
+      }
+      if (record.phase === 'leave') {
+        records.delete(id)
+        setSelectedId(current => current === id ? null : current)
+        bumpMotion()
+      }
+    }, [bumpMotion])
+
+    React.useEffect(() => {
+      const before = previous.current
+      const records = recordsRef.current
+      const reduced = reducedRef.current
+      const nowBusy = office.busy
+      const rootChanged = !before || before.rootId !== office.rootId
+      previous.current = office
+
+      const createRecord = (id, item, placement, phase, route, fromPlacement) => {
+        const existing = records.get(id)
+        const persona = office.personas instanceof Map ? office.personas.get(id) : null
+        const fallbackSpecies = placement?.kind === 'seat'
+          ? SEAT_BY_ID.get(placement.seatId)?.species : existing?.species
+        records.set(id, {
+          agent: item.agent, activity: item.activity, todos: item.todos ?? null,
+          species: persona ?? fallbackSpecies ?? Object.keys(ACTORS)[0] ?? 'capybara',
+          placement, fromPlacement: fromPlacement ?? null, phase,
+          route: route ?? null, token: ++tokenSequence.current,
+        })
+      }
+
+      if (rootChanged) {
+        records.clear()
+        departed.current.clear()
+        setCompletionNotices([])
+        setSelectedId(null)
+        for (const [id, item] of nowBusy) {
+          const placement = placementForOffice(office, id)
+          if (placement) createRecord(id, item, placement, 'present', null, null)
+        }
+        bumpMotion()
+        return
+      }
+
+      let changed = false
+      for (const [id, item] of nowBusy) {
+        const placement = placementForOffice(office, id)
+        const existing = records.get(id)
+        if (!placement) {
+          if (existing) {
+            records.delete(id)
+            changed = true
+          }
+          continue
+        }
+        if (!existing) {
+          const route = reduced ? null : planTravel(NAV_GRAPH, { kind: 'entrance' }, placement)
+          createRecord(id, item, placement, reduced ? 'present' : 'enter', route, null)
+          changed = true
+          continue
+        }
+        if (existing.phase === 'leave' || existing.phase === 'cheer' || existing.phase === 'fail') {
+          existing.agent = item.agent
+          existing.activity = item.activity
+          existing.todos = item.todos ?? null
+          existing.placement = placement
+          existing.phase = 'present'
+          existing.route = null
+          existing.fromPlacement = null
+          existing.token = ++tokenSequence.current
+          existing.species = (office.personas instanceof Map && office.personas.get(id)) || existing.species
+          changed = true
+          continue
+        }
+        existing.agent = item.agent
+        existing.activity = item.activity
+        existing.todos = item.todos ?? null
+        existing.species = (office.personas instanceof Map && office.personas.get(id)) || existing.species
+        // 纯活动/工具/统计/todo 变化也必须触发一次渲染，否则舞台与详情卡会停在旧 record。
+        changed = true
+        if (!samePlacement(existing.placement, placement)) {
+          const fromPlacement = existing.placement
+          existing.placement = placement
+          if (reduced) {
+            existing.phase = 'present'
+            existing.route = null
+            existing.fromPlacement = null
+          } else {
+            existing.phase = 'promote'
+            existing.fromPlacement = fromPlacement
+            existing.route = planTravel(NAV_GRAPH, fromPlacement, placement)
+          }
+          existing.token = ++tokenSequence.current
+          changed = true
+        }
+      }
+
+      for (const [id] of before.busy) {
+        if (nowBusy.has(id)) continue
+        const record = records.get(id)
+        if (!record) continue
+        if (record.phase === 'leave' || record.phase === 'cheer' || record.phase === 'fail') continue
+        const outcome = office.outcomes.get(id)
+        const action = departure(record, outcome)
+        if (reduced) {
+          records.delete(id)
+        } else if (action === 'cheer' || action === 'fail') {
+          record.phase = action
+          record.route = null
+          record.fromPlacement = null
+          record.token = ++tokenSequence.current
+          record.activity = {
+            ...record.activity, active: false, action, waiting: false, waitKind: null, parallel: 0,
+            ended: outcome?.ended,
+          }
+        } else {
+          record.phase = 'leave'
+          record.fromPlacement = record.placement
+          record.route = planTravel(NAV_GRAPH, record.placement, { kind: 'entrance' })
+          record.token = ++tokenSequence.current
+          record.activity = {
+            ...record.activity, active: false, action: 'leave', waiting: false, waitKind: null, parallel: 0,
+            ended: outcome?.ended,
+          }
+        }
+        changed = true
+      }
+      if (changed) bumpMotion()
+
+      for (const [id] of nowBusy) {
         if (!before.busy.has(id)) departed.current.delete(id)
       }
       for (const [id, item] of before.busy) {
-        if (!office.busy.has(id)) departed.current.set(id, item.agent)
+        if (!nowBusy.has(id)) departed.current.set(id, item.agent)
       }
-      setTransitions(current => {
-        const next = new Map(current)
-        for (const [id, item] of office.busy) {
-          if (!before.busy.has(id)) next.set(id, {
-            agent: item.agent, activity: item.activity, action: 'enter',
-            seat: Object.keys(seatMap).find(seat => seatMap[seat] === id),
-            startedAt: Date.now(),
-          })
-        }
-        for (const [id, item] of before.busy) {
-          if (office.busy.has(id)) continue
-          const outcome = office.outcomes.get(id)
-          const action = departure(item, outcome)
-          if (action) next.set(id, {
-            agent: item.agent,
-            activity: { ...item.activity, active: false, action, ended: outcome?.ended },
-            action,
-            seat: Object.keys(before.seats).find(seat => before.seats[seat] === id),
-            startedAt: Date.now(),
-          })
-        }
-        for (const [id] of office.busy) {
-          if (next.get(id)?.action !== 'enter') next.delete(id)
-        }
-        return next
-      })
-
       const newNotices = []
       for (const [id, outcome] of office.outcomes) {
         const previousOutcome = before.outcomes.get(id)
@@ -885,11 +1200,8 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
         }
         newNotices.push({
           key: id + '/' + (++noticeSequence.current),
-          rootId: office.rootId,
-          agent,
-          ended: outcome.ended,
-          since: outcome.since,
-          turnId: outcome.turnId ?? null,
+          rootId: office.rootId, agent, ended: outcome.ended,
+          since: outcome.since, turnId: outcome.turnId ?? null,
         })
         departed.current.delete(id)
       }
@@ -898,69 +1210,170 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
         const next = newNotices.length ? mergeCompletionNotices(pruned, newNotices) : pruned
         return next === current ? current : next
       })
+    }, [office, bumpMotion])
+
+    React.useEffect(() => {
+      if (!motion.reduced) return
+      const records = recordsRef.current
+      let changed = false
+      for (const [id, record] of [...records]) {
+        if (record.phase === 'present') continue
+        if (office.busy.has(id)) {
+          const item = office.busy.get(id)
+          record.phase = 'present'
+          record.route = null
+          record.fromPlacement = null
+          record.agent = item.agent
+          record.activity = item.activity
+          record.todos = item.todos ?? null
+          record.placement = placementForOffice(office, id) ?? record.placement
+          record.token = ++tokenSequence.current
+        } else {
+          records.delete(id)
+          setSelectedId(current => current === id ? null : current)
+        }
+        changed = true
+      }
+      if (changed) bumpMotion()
+    }, [motion.reduced, office, bumpMotion])
+
+    React.useEffect(() => {
+      const observedAt = Date.now()
+      setActivityLog(prev => reduceActivityLog(prev, office, observedAt))
     }, [office])
 
-    const finish = React.useCallback((id, action) => {
-      const followup = nextTransition(action)
-      if (followup) {
-        setTransitions(current => {
-          const transition = current.get(id)
-          if (!transition || transition.action !== action) return current
-          const next = new Map(current)
-          next.set(id, { ...transition, action: followup, startedAt: Date.now() })
-          return next
-        })
-        return
-      }
-      setTransitions(current => {
-        if (!current.has(id)) return current
-        const next = new Map(current)
-        next.delete(id)
-        return next
-      })
-      if (action === 'leave') {
-        setSelectedId(current => current === id ? null : current)
-      }
-    }, [])
-
     React.useEffect(() => {
-      if (!motion.pageVisible || !tab.visible || transitions.size === 0) return undefined
-      const delay = motion.reduced ? REDUCED_TRANSITION_MS : TRANSITION_FALLBACK_MS
-      const timer = setTimeout(() => {
-        setTransitions(current => {
-          if (motion.reduced) return new Map()
-          const next = new Map()
-          for (const [id, transition] of current) {
-            const followup = nextTransition(transition.action)
-            if (followup) next.set(id, { ...transition, action: followup, startedAt: Date.now() })
-          }
-          return next
-        })
-      }, delay)
-      return () => clearTimeout(timer)
-    }, [motion.reduced, motion.pageVisible, tab.visible, transitions])
-
-    const items = new Map(Array.from(office.busy, ([id, item]) => [
-      id, { ...item, transition: transitions.get(id)?.action === 'enter' ? 'enter' : undefined },
-    ]))
-    for (const [id, transition] of transitions) {
-      if (!items.has(id)) items.set(id, {
-        agent: transition.agent, activity: transition.activity,
-        transition: transition.action, todos: null,
-      })
-    }
-    const occupied = new Map(Object.entries(seatMap).filter(([, id]) => id).map(([seat, id]) => [id, seat]))
-    for (const [id, transition] of transitions) {
-      if (items.has(id) && !occupied.has(id) && transition.seat && !seatMap[transition.seat]) {
-        seatMap[transition.seat] = id
-        occupied.set(id, transition.seat)
-      }
-    }
-    React.useEffect(() => {
-      if (selectedId !== null && !office.busy.has(selectedId) && !transitions.has(selectedId)) {
+      if (selectedId !== null && !office.busy.has(selectedId) && !recordsRef.current.has(selectedId)) {
         setSelectedId(null)
       }
-    }, [selectedId, office.busy, transitions])
+    }, [selectedId, office, motionVersion])
+
+    const openHelp = React.useCallback(opener => {
+      const active = typeof document !== 'undefined' ? document.activeElement : null
+      helpOpenerRef.current = opener
+        || (active && active.tagName !== 'BODY' ? active : helpButtonRef.current)
+      setHelpOpen(true)
+    }, [])
+    const closeHelp = React.useCallback(() => {
+      setHelpOpen(false)
+      const opener = helpOpenerRef.current
+      if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus()
+      else if (helpButtonRef.current && typeof helpButtonRef.current.focus === 'function') helpButtonRef.current.focus()
+    }, [])
+    const toggleHelp = React.useCallback(event => {
+      const trigger = event?.currentTarget
+      if (helpOpen) {
+        if (trigger && trigger.isConnected && typeof trigger.focus === 'function') helpOpenerRef.current = trigger
+        closeHelp()
+      } else openHelp(trigger ?? helpButtonRef.current)
+    }, [helpOpen, closeHelp, openHelp])
+    const onHelpEscapeCapture = event => {
+      if (!helpOpen || !event || event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+      event.preventDefault()
+      event.stopPropagation()
+      closeHelp()
+    }
+    const onRootKeyDown = event => {
+      if (!event || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
+      if (event.key === 'Escape' && helpOpen) {
+        event.preventDefault()
+        event.stopPropagation()
+        closeHelp()
+        return
+      }
+      if (isEditableTarget(event.target)) return
+      if (event.key === '?') {
+        if (event.repeat) return
+        event.preventDefault()
+        event.stopPropagation()
+        if (helpOpen) closeHelp()
+        else openHelp(null)
+        return
+      }
+      if (event.key === '/' && !helpOpen) {
+        if (event.repeat) return
+        const input = searchInputRef.current
+        if (input && typeof input.focus === 'function') {
+          event.preventDefault()
+          event.stopPropagation()
+          input.focus()
+        }
+      }
+    }
+    const onStageKeyDown = event => {
+      if (!event || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return
+      const target = event.target
+      if (!target || typeof target.closest !== 'function') return
+      const button = target.closest('.wp-actor-button')
+      if (!button || !stageHostRef.current || !stageHostRef.current.contains(button)) return
+      const index = Number(button.getAttribute('data-wp-actor-index'))
+      if (!Number.isInteger(index) || index < 0) return
+      const count = stageHostRef.current.querySelectorAll('.wp-actor-button').length
+      const next = nextRovingIndex(index, count, event.key)
+      if (next === null) return
+      event.preventDefault()
+      const nextButton = stageHostRef.current.querySelector('[data-wp-actor-index="' + next + '"]')
+      if (nextButton && typeof nextButton.focus === 'function') nextButton.focus()
+    }
+
+    const actorRecords = recordsRef.current
+    const items = new Map(actorRecords)
+    const placements = office.placements ?? {
+      seats: office.seats ?? { main: null }, standby: {}, standbyOrder: [], overflow: office.overflow ?? [],
+    }
+    const plan = { seats: placements.seats ?? {}, standby: placements.standby ?? {} }
+    const stageObjects = buildStageObjects(MANIFEST, plan, items, office.personas)
+    const actorObjects = stageObjects.filter(object => object.kind === 'actor')
+    const actorIndexById = new Map()
+    const pushActorIndex = id => {
+      if (typeof id !== 'string' || actorIndexById.has(id)) return
+      if (actorObjects.some(object => object.agentId === id)) actorIndexById.set(id, actorIndexById.size)
+    }
+    for (const seatId of SEAT_IDS) pushActorIndex(placements.seats?.[seatId])
+    for (const spotId of STANDBY_IDS) pushActorIndex(placements.standby?.[spotId])
+    for (const object of actorObjects) pushActorIndex(object.agentId)
+    const rovingActorId = focusedActorId !== null && actorIndexById.has(focusedActorId)
+      ? focusedActorId
+      : (selectedId !== null && actorIndexById.has(selectedId)
+        ? selectedId : (actorObjects[0]?.agentId ?? null))
+    const actorOrderKey = actorObjects.map(object => object.agentId).join('\u0001')
+    React.useEffect(() => {
+      if (focusedActorId === null) return
+      if (actorIndexById.has(focusedActorId)) {
+        lastActorIndexRef.current = actorIndexById.get(focusedActorId)
+        return
+      }
+      const active = typeof document !== 'undefined' ? document.activeElement : null
+      const lost = !active || active.tagName === 'BODY' || active === document.documentElement
+      setFocusedActorId(null)
+      if (!lost) return
+      if (actorObjects.length > 0) {
+        const nextIndex = Math.min(Math.max(lastActorIndexRef.current, 0), actorObjects.length - 1)
+        const nextActor = actorObjects.find(object => actorIndexById.get(object.agentId) === nextIndex)
+        const target = stageHostRef.current?.querySelector('[data-wp-actor-index="' + nextIndex + '"]')
+        if (target && typeof target.focus === 'function') {
+          target.focus()
+          if (nextActor) setFocusedActorId(nextActor.agentId)
+        }
+      } else if (sceneRef.current && typeof sceneRef.current.focus === 'function') {
+        sceneRef.current.focus()
+      }
+    }, [focusedActorId, actorOrderKey])
+    const worldElements = stageObjects.map(object => {
+      if (object.kind === 'desk') {
+        const owner = placements.seats?.[object.seat.id] ?? null
+        return h(DeskNode, {
+          key: object.key, seat: object.seat, occupied: Boolean(owner), zIndex: object.zIndex,
+        })
+      }
+      return h(ActorNode, {
+        key: object.key, object, scale, t, select: selectAgent,
+        selected: selectedId === object.item.agent?.id, onMotionDone: completeMotion,
+        visible: tab.visible, motion,
+        rovingId: rovingActorId, actorIndex: actorIndexById.get(object.agentId) ?? 0,
+        onActorFocus: handleActorFocus,
+      })
+    })
 
     const artBackdrop = STAGE.art?.backdrop ?? null
     const artForeground = STAGE.art?.foreground ?? null
@@ -968,37 +1381,18 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
     const showZoneChips = !hasBackdrop && scale >= 0.5
     const backdropSrc = img(artBackdrop)
     const foregroundSrc = img(artForeground)
-    const stageObjects = buildStageObjects(MANIFEST, seatMap, items)
-    const worldElements = stageObjects.map(object => {
-      if (object.kind === 'desk') {
-        const activeId = seatMap[object.seat.id]
-        return h(DeskNode, {
-          key: object.key, seat: object.seat,
-          occupied: Boolean(activeId && items.get(activeId)),
-        })
-      }
-      const item = object.item
-      return h(ActorNode, {
-        key: object.key, object, scale, t, select: selectAgent,
-        selected: selectedId === item.agent.id, onTransitionEnd: finish,
-        visible: tab.visible, motion,
-        arrivalDelay: (SEAT_ORDER.get(object.seat.id) ?? 0) * 60,
-      })
-    })
     const zoneChips = showZoneChips
-      ? [
-        ...ZONES.map(zone => {
-          const at = zone.labelAt ?? { x: zone.rect.x + 0.25, y: zone.rect.y + 0.25 }
-          const point = stagePoint(at.x, at.y, 0)
-          const tone = ZONE_TONES[zone.kind] ?? ZONE_TONES.office
-          return h('span', {
-            key: 'zone:' + zone.id, className: 'wp-zone-chip',
-            style: { left: point.x * scale, top: point.y * scale },
-          },
-          h('span', { className: 'wp-zone-dot', style: { background: tone.stroke } }),
-          t(zone.labelKey))
-        }),
-      ]
+      ? ZONES.map(zone => {
+        const at = zone.labelAt ?? { x: zone.rect.x + 0.25, y: zone.rect.y + 0.25 }
+        const point = stagePoint(at.x, at.y, 0)
+        const tone = ZONE_TONES[zone.kind] ?? ZONE_TONES.office
+        return h('span', {
+          key: 'zone:' + zone.id, className: 'wp-zone-chip',
+          style: { left: point.x * scale, top: point.y * scale },
+        },
+        h('span', { className: 'wp-zone-dot', style: { background: tone.stroke } }),
+        t(zone.labelKey))
+      })
       : []
     const entrancePoint = stagePoint(ENTRANCE.x, ENTRANCE.y, 0)
     const entranceChip = showZoneChips ? h('span', {
@@ -1006,13 +1400,12 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
       style: { left: entrancePoint.x * scale, top: entrancePoint.y * scale + 14 },
     }, h('span', { className: 'wp-zone-dot', style: { background: ZONE_TONES.entrance.stroke } }),
     t('zone_entrance')) : null
-    const overflow = planned.overflow.map(id => {
-      const item = office.busy.get(id)
-      return item ? { id, name: agentName(item.agent, t), activity: item.activity } : null
-    }).filter(Boolean)
+
     const waiting = Array.from(office.busy.values()).filter(item => item.activity.waiting)
     const visibleWaiting = waiting.slice(0, 3)
     const visibleCompletionNotices = completionNotices.filter(notice => notice.rootId === rootId)
+    const summary = summarizeDuty(office, visibleCompletionNotices.length)
+    const rosterRows = buildRoster(office)
     const notificationButtonStyle = {
       font: 'inherit', fontSize: 12, padding: '5px 8px', minHeight: 36, borderRadius: 6,
       border: '1px solid var(--dsw-alias-border-l2)',
@@ -1034,16 +1427,19 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
       },
       h('div', { style: { fontWeight: 600, color: 'var(--dsw-alias-state-warn-primary)' } },
         t('waitingAgents')),
-      ...visibleWaiting.map(item => h('div', {
-        key: item.agent.id, style: { display: 'flex', alignItems: 'center', gap: 8 },
-      },
-      h('span', {
-        style: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' },
-      }, t('attentionAgent', { name: agentName(item.agent, t) })),
-      shouldOfferSessionJump(item.agent) ? h('button', {
-        type: 'button', className: 'wp-session-button',
-        onClick: () => openAgentSession(item.agent), style: notificationButtonStyle,
-      }, t('openSession')) : null)),
+      ...visibleWaiting.map(item => {
+        const waitKind = waitKindText(item.activity, t)
+        return h('div', {
+          key: item.agent.id, style: { display: 'flex', alignItems: 'center', gap: 8 },
+        },
+        h('span', {
+          style: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' },
+        }, t('attentionAgent', { name: agentName(item.agent, t) }) + (waitKind ? ' · ' + waitKind : '')),
+        shouldOfferSessionJump(item.agent) ? h('button', {
+          type: 'button', className: 'wp-session-button',
+          onClick: () => openAgentSession(item.agent), style: notificationButtonStyle,
+        }, t('openSession')) : null)
+      }),
       waiting.length > visibleWaiting.length
         ? h('div', { style: { color: 'var(--dsw-alias-label-secondary)', fontSize: 12 } },
           t('moreWaiting', { count: waiting.length - visibleWaiting.length }))
@@ -1077,34 +1473,51 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
         style: notificationButtonStyle,
       }, t('dismiss')))
     })
-    const detailItem = selectedId === null ? null : items.get(selectedId) || office.busy.get(selectedId)
-    const detailSeat = detailItem && occupied.has(selectedId)
-      ? SEATS.find(seat => seat.id === occupied.get(selectedId)) : null
+
+    const detailRecord = selectedId === null ? null : actorRecords.get(selectedId)
+    const detailBusy = selectedId === null ? null : office.busy.get(selectedId)
+    const detailPlacement = detailRecord?.placement ?? (detailBusy ? placementForOffice(office, selectedId) : null)
+    const detailSpecies = detailRecord?.species
+      ?? (detailBusy && office.personas instanceof Map ? office.personas.get(selectedId) : null)
+      ?? (detailPlacement?.kind === 'seat' ? SEAT_BY_ID.get(detailPlacement.seatId)?.species : null)
+      ?? Object.keys(ACTORS)[0] ?? null
+    const detailItem = detailRecord ?? (detailBusy ? {
+      agent: detailBusy.agent, activity: detailBusy.activity, todos: detailBusy.todos ?? null,
+    } : null)
+    const detailSeat = detailPlacement?.kind === 'seat'
+      ? SEAT_BY_ID.get(detailPlacement.seatId) ?? null : null
     const gotoAddress = detailItem ? childAddress(detailItem.agent) : undefined
     const detail = detailItem ? h(DetailCard, {
-      key: detailItem.agent.id,
-      agent: detailItem.agent, activity: detailItem.activity, seat: detailSeat, t,
+      key: detailItem.agent.id, id: DETAIL_ID,
+      agent: detailItem.agent, activity: detailItem.activity, seat: detailSeat, species: detailSpecies, t,
       todos: detailItem.todos, visible: tab.visible,
       returnFocusRef, fallbackFocusRef: sceneRef,
       onClose: () => setSelectedId(null),
       onGoto: gotoAddress ? () => uiWorkspace.openSession(gotoAddress) : undefined,
     }) : null
-    const statusText = office.error ? t('projectionError') : office.loading ? t('preparing') :
-      office.busy.size === 0 && transitions.size === 0 ? t('empty') : null
-    const statusElement = statusText ? h('div', {
-      key: 'status', role: office.error ? 'alert' : 'status', 'aria-live': 'polite',
-      style: { margin: '0 auto 8px', maxWidth: 620, color: 'var(--dsw-alias-label-secondary)', fontSize: 13 },
-    }, statusText) : null
 
     return h('div', {
       ref: sceneRef, className: 'wp-office-scene', role: 'group', 'aria-label': t('tabTitle'), tabIndex: -1,
+      onKeyDownCapture: onHelpEscapeCapture, onKeyDown: onRootKeyDown,
       style: { width: '100%', height: '100%', overflow: 'auto', padding: '8px 12px', boxSizing: 'border-box' },
     },
-    h(OfficeStyles),
-    // 注意：通知区必须是一个稳定的单个子节点，否则通知增减会改变后续兄弟节点索引，重建舞台并丢掉 ResizeObserver。
-    h(React.Fragment, { key: 'notices' }, waitingNotice, ...completionNoticeElements, statusElement),
+    h(OfficeStyles, { key: 'styles' }),
+    h('div', { key: 'console-head', className: 'wp-office-console-head' },
+      h(DutyBar, { summary, loading: office.loading, error: office.error, t }),
+      h(ShortcutHelpButton, {
+        open: helpOpen, onToggle: toggleHelp, t, tooltip: OfficeTooltip,
+        panelId: SHORTCUT_HELP_PANEL_ID, buttonRef: helpButtonRef,
+      })),
+    helpOpen ? h(ShortcutHelpPanel, {
+      key: 'shortcut-help', t, onClose: closeHelp, panelRef: helpPanelRef, id: SHORTCUT_HELP_PANEL_ID,
+      shortcutKeys,
+    }) : null,
+    h(React.Fragment, { key: 'notices' }, waitingNotice, ...completionNoticeElements),
     h('div', { key: 'stage', style: { width: '100%', maxWidth: SCENE_W, margin: '0 auto' } },
-      h('div', { ref: stageHostRef, className: 'wp-stage-host', style: { height: stageHeight } },
+      h('div', {
+        ref: stageHostRef, className: 'wp-stage-host', style: { height: stageHeight },
+        onKeyDown: onStageKeyDown,
+      },
         h('div', { className: 'wp-stage-frame', 'aria-hidden': 'true' },
           hasBackdrop
             ? (backdropSrc ? h('img', { className: 'wp-stage-art', src: backdropSrc, alt: '', draggable: false }) : h(StageBackdrop))
@@ -1113,9 +1526,18 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
           ...zoneChips,
           entranceChip,
           ...worldElements,
-          foregroundSrc ? h('img', { className: 'wp-stage-art', src: foregroundSrc, alt: '', draggable: false }) : null))),
-    h(OverflowList, { key: 'overflow', items: overflow, t, onSelect: selectAgent }),
+          foregroundSrc ? h('img', { className: 'wp-stage-foreground', src: foregroundSrc, alt: '', draggable: false }) : null))),
+    h(DutyRoster, {
+      key: 'roster', rootId, rows: rosterRows, selectedId,
+      loading: office.loading, error: office.error,
+      nameOf: row => agentName(row.agent, t), t, onSelect: selectAgent,
+      searchInputRef, detailId: DETAIL_ID,
+    }),
     detail,
+    h(ActivityFeed, {
+      key: 'activity:' + rootId, entries: activityLog.entries, t,
+      onClear: () => setActivityLog(prev => clearActivityEntries(prev)),
+    }),
     h(OfficeSessionControls, {
       key: 'sessions', currentSessionId: rootId, sessions, sessionStatus, workspaces, uiWorkspace, t,
     }))
@@ -1132,12 +1554,41 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
 
   return {
     inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs',
-      'sessions', 'workspaces', 'uiSession', 'uiSession.sessionStatus', 'uiWorkspace'],
+      'sessions', 'workspaces', 'uiSession', 'uiSession.sessionStatus', 'uiWorkspace', 'shortcuts'],
     apply(ctx) {
       officeController = createController(ctx.sidebarRight)
       ctx.effect(() => officeController.install(), 'work-pets:sidebar')
       ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'work-pets:locale')
       const t = ctx.locale.bind(NS)
+      const shortcuts = ctx.shortcuts
+      if (shortcuts && typeof shortcuts.register === 'function') {
+        ctx.effect(() => {
+          const resolveFocus = () => {
+            for (const handler of [...focusRosterHandlers]) {
+              try {
+                if (handler.available()) return () => { handler.focus() }
+              } catch { /* ignore handler failure */ }
+            }
+            return null
+          }
+          const command = createFocusRosterCommand(t, resolveFocus)
+          let disposer
+          try {
+            disposer = shortcuts.register(command)
+            shortcutRegistered = true
+          } catch {
+            shortcutRegistered = false
+            return undefined
+          }
+          return () => {
+            shortcutRegistered = false
+            if (typeof disposer === 'function') disposer()
+            else if (disposer && typeof disposer.then === 'function') {
+              disposer.then(off => { if (typeof off === 'function') off() }).catch(() => {})
+            }
+          }
+        }, 'work-pets:shortcuts')
+      }
       const tabs = ctx.sidebarRightTabs
       ctx.effect(() => tabs.register({
         id: PLUGIN_ID, kind: TAB_KIND, priority: 'extension',
@@ -1154,6 +1605,7 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
         inject: sessionId => ({
           sessionId: String(sessionId), sessions: ctx.sessions, workspaces: ctx.workspaces,
           sessionStatus: ctx.uiSession.sessionStatus, uiWorkspace: ctx.uiWorkspace,
+          shortcutsCatalog: ctx.shortcuts && ctx.shortcuts.catalog ? ctx.shortcuts.catalog : null,
         }),
       }, OfficeTab)), 'work-pets:tab-body')
       ctx.effect(() => ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({

@@ -14,15 +14,15 @@ export const SHORTCUT_HELP_CSS = `
 .wp-shortcut-help{display:flex;flex-direction:column;gap:8px;min-width:0;box-sizing:border-box;max-width:620px;margin:8px auto 0;padding:10px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-size:12px;line-height:18px}
 .wp-shortcut-help-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .wp-shortcut-help-title{margin:0;color:var(--dsw-alias-label-primary);font-size:12px;font-weight:600;line-height:18px}
-.wp-shortcut-close{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:28px;height:28px;margin:0;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:15px;line-height:1;cursor:pointer}
+.wp-shortcut-close{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:28px;height:28px;margin:0;padding:0;border:1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 48%, transparent);border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:15px;line-height:1;cursor:pointer}
 .wp-shortcut-close:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .wp-shortcut-list{display:flex;flex-direction:column;gap:6px;min-width:0;margin:0;padding:0}
 .wp-shortcut-row{display:grid;grid-template-columns:minmax(84px,auto) minmax(0,1fr);align-items:start;gap:4px 10px;min-width:0;margin:0}
 .wp-shortcut-keys{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0;margin:0}
-.wp-shortcut-kbd{display:inline-block;box-sizing:border-box;margin:0;padding:1px 5px;border:1px solid var(--dsw-alias-border-l2);border-radius:4px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:11px;line-height:16px;white-space:nowrap}
-.wp-shortcut-sep{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px}
+.wp-shortcut-kbd{display:inline-block;box-sizing:border-box;margin:0;padding:1px 5px;border:1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 48%, transparent);border-radius:4px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:11px;line-height:16px;white-space:nowrap}
+.wp-shortcut-sep{color:var(--dsw-alias-label-secondary);font-size:11px;line-height:16px}
 .wp-shortcut-desc{min-width:0;margin:0;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}
-.wp-shortcut-note{margin:0;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;overflow-wrap:anywhere}
+.wp-shortcut-note{margin:0;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:16px;overflow-wrap:anywhere}
 .wp-shortcut-trigger:focus-visible,.wp-shortcut-help:focus-visible,.wp-shortcut-close:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
 @media(pointer:coarse){.wp-shortcut-trigger{width:44px;height:44px}.wp-shortcut-close{width:44px;height:44px}}
 `

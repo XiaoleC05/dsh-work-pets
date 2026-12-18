@@ -169,9 +169,10 @@ test('SHORTCUT_HELP_CSS is token-only, in-flow, focus-visible and coarse-pointer
   assert.equal(SHORTCUT_HELP_PANEL_ID, 'wp-shortcut-help')
   for (const token of [
     '--dsw-alias-border-l2', '--dsw-alias-bg-layer-1', '--dsw-alias-bg-layer-2',
-    '--dsw-alias-label-primary', '--dsw-alias-label-secondary', '--dsw-alias-label-tertiary',
+    '--dsw-alias-label-primary', '--dsw-alias-label-secondary',
     '--dsw-alias-state-business-primary', '--dsw-alias-interactive-bg-hover',
   ]) assert.ok(SHORTCUT_HELP_CSS.includes(token), token)
+  assert.match(SHORTCUT_HELP_CSS, /\.wp-shortcut-note\{[^}]*color:var\(--dsw-alias-label-secondary\)/)
   assert.equal(/#[0-9a-f]{3,8}\b/i.test(SHORTCUT_HELP_CSS), false)
   assert.equal(/image-rendering|imageRendering|pixelated/i.test(SHORTCUT_HELP_CSS), false)
   assert.match(SHORTCUT_HELP_CSS, /\.wp-shortcut-trigger\{[^}]*width:32px;height:32px/)

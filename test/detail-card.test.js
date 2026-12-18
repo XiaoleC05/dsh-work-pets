@@ -240,3 +240,59 @@ test('detail portrait uses a non-pixel fallback and switches to an actor clip wh
   assert.equal(image?.props.src, 'data:image/webp;base64,test')
   assert.equal(findElementWithProp(clipPortrait, 'className', 'wp-portrait-fallback'), undefined)
 })
+
+test('detail card surfaces waiting kind, tool stats and caller-provided species', () => {
+  const card = mod.DetailCard({
+    agent: { id: 'child-1', depth: 1, name: 'reviewer' },
+    activity: {
+      active: true, action: 'wait', waiting: true, waitKind: 'plan-review',
+      since: 1, parallel: 1, callCount: 5, failedCount: 2,
+    },
+    seat: null, species: 'owl', t, onClose() {}, visible: false,
+  })
+  const live = findElementWithProp(card, 'aria-live', 'polite')
+  const text = JSON.stringify(card)
+  assert.match(JSON.stringify(live), /waitKind_plan-review/)
+  assert.match(text, /animal_owl/)
+  assert.match(text, /detailToolStats/)
+  assert.equal(containsNode(live, findElementWithProp(card, 'key', 'toolStats') ?? {}), false)
+})
+
+test('detail card ignores an Escape already consumed by a nested panel', () => {
+  const effects = []
+  const listeners = new Map()
+  let closeCalls = 0
+  const previousDocument = globalThis.document
+  globalThis.document = {
+    visibilityState: 'visible',
+    addEventListener(type, listener) { listeners.set(type, listener) },
+    removeEventListener(type) { listeners.delete(type) },
+  }
+  const focusReact = {
+    createElement(type, props, ...children) {
+      return { type, props: props ?? {}, children: children.flat(Infinity) }
+    },
+    useEffect(effect) { effects.push(effect) },
+    useRef(current) { return { current } },
+    useState(initial) { return [typeof initial === 'function' ? initial() : initial, () => {}] },
+  }
+  const focusMod = createDetailComponents(focusReact, manifest, {}, () => '00:00:01')
+  try {
+    focusMod.DetailCard({
+      agent: { id: 'child', depth: 1 },
+      activity: { active: true, action: 'think', since: 1, parallel: 1 },
+      seat: null, t, onClose() { closeCalls++ }, visible: true,
+    })
+    const cleanups = []
+    for (const effect of effects) {
+      const cleanup = effect()
+      if (typeof cleanup === 'function') cleanups.push(cleanup)
+    }
+    listeners.get('keydown')({ key: 'Escape', defaultPrevented: true, preventDefault() {}, stopPropagation() {} })
+    assert.equal(closeCalls, 0)
+    for (const cleanup of cleanups) cleanup()
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document
+    else globalThis.document = previousDocument
+  }
+})

@@ -70,3 +70,38 @@ test('the shipped factory waits for a session and handles native tab close', () 
   assert.equal(slots.size, 0)
   assert.equal(close, undefined)
 })
+
+test('apply registers the focusRoster command when DSH shortcuts exist and disposes it', () => {
+  let plugin
+  const window = { innerWidth: 1440, __ModuleLoader__: { load: mod => { plugin = mod } } }
+  runInNewContext(readFileSync(new URL('../client.js', import.meta.url), 'utf8'), { window })
+  const instance = plugin.factory(name => { assert.equal(name, 'react'); return {} })
+  const effects = []
+  const commands = []
+  let disposed = 0
+  const noop = () => {}
+  instance.apply({
+    effect(fn) { effects.push(fn()) },
+    locale: { register: () => noop, bind: () => key => key },
+    shortcuts: {
+      register(command) {
+        commands.push(command)
+        return () => { disposed++ }
+      },
+    },
+    sidebarRight: {
+      mounted: { getSnapshot: () => undefined },
+      openTabs: { getSnapshot: () => [], subscribe: () => noop },
+      openTab() {}, registerCloseHandler: () => noop,
+    },
+    sidebarRightTabs: { register: () => noop },
+    slots: { inject: (name, fn) => fn(), register: () => noop },
+  })
+  assert.equal(commands.length, 1)
+  assert.equal(commands[0].id, 'workPets.focusRoster')
+  assert.equal(JSON.stringify(commands[0].regions), JSON.stringify(['page']))
+  assert.equal(commands[0].defaults['web:linux'], undefined)
+  assert.equal(commands[0].resolve({ modal: null }).status, 'pass', 'no visible office handler yet')
+  effects.reverse().forEach(fn => { if (typeof fn === 'function') fn() })
+  assert.equal(disposed, 1)
+})

@@ -22,15 +22,22 @@ function walk(dir) {
 test('the generated client renders the isometric stage and never uses pixelated sprites', () => {
   for (const marker of [
     'isometric-2.5d', 'wp-backdrop-svg', 'wp-actor-button', 'wp-actor-art',
-    'wp-travel-x', 'wp-cheer', 'wp-clay', 'wp-portrait-fallback',
+    'wp-actor-travel', 'wp-cheer', 'wp-clay', 'wp-portrait-fallback',
+    'wp-duty-bar', 'wp-duty-stats', 'wp-roster', 'wp-activity', 'wp-shortcut-help',
+    'wp-stage-foreground', 'wp-office-console-head', 'routeKeyframes', 'depthZIndex',
+    'summarizeDuty', 'reduceActivityLog', 'buildRoster',
   ]) assert.ok(built.includes(marker), marker)
   for (const forbidden of [
-    'imageRendering', 'image-rendering', 'pixelated', 'wp-frames-', 'background-position-x',
+    'imageRendering', 'image-rendering', 'pixelated', 'wp-frames-', 'wp-travel-x', 'background-position-x',
+    '@keyframes wp-enter', '@keyframes wp-leave',
     'scene-back.png', 'desk-main-on.png', 'animals/capybara.png',
   ]) assert.equal(built.includes(forbidden), false, forbidden)
   assert.equal(/steps\(\d+\s*,\s*(end|start)\)/.test(built), false, 'no stepped pixel frame animation')
   assert.match(built, /cubic-bezier\(0\.2, 0\.72, 0\.18, 1\)/)
   assert.match(built, /prefers-reduced-motion:reduce/)
+  assert.equal((built.match(/require\(['"]react['"]\)/g) || []).length, 1, 'React is required once by the bundle wrapper')
+  assert.equal(/\b(?:eval|Function)\s*\(/.test(built), false, 'bundle keeps no dynamic code execution')
+  assert.equal(/\bimport\s*\(/.test(built), false, 'bundle has no dynamic imports')
 })
 
 test('source, scripts and locale copy no longer draw or describe pixel sprites', () => {

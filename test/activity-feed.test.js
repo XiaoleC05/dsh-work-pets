@@ -195,9 +195,11 @@ const clearButton = tree => byClass(tree, 'wp-activity-clear')[0]
 test('ACTIVITY_FEED_CSS is token-only, focus-visible, coarse-pointer aware and animation-free', () => {
   for (const token of [
     '--dsw-alias-border-l2', '--dsw-alias-bg-layer-1', '--dsw-alias-label-primary',
-    '--dsw-alias-label-secondary', '--dsw-alias-label-tertiary', '--dsw-alias-state-business-primary',
+    '--dsw-alias-label-secondary', '--dsw-alias-state-business-primary',
     '--dsw-alias-interactive-bg-hover',
   ]) assert.ok(ACTIVITY_FEED_CSS.includes(token), token)
+  assert.match(ACTIVITY_FEED_CSS, /\.wp-activity-hint\{[^}]*color:var\(--dsw-alias-label-secondary\)/)
+  assert.match(ACTIVITY_FEED_CSS, /\.wp-activity-time\{[^}]*color:var\(--dsw-alias-label-secondary\)/)
   assert.equal(/#[0-9a-f]{3,8}\b/i.test(ACTIVITY_FEED_CSS), false)
   assert.equal(/image-rendering|imageRendering|pixelated/i.test(ACTIVITY_FEED_CSS), false)
   assert.match(ACTIVITY_FEED_CSS, /:focus-visible\{outline:2px solid var\(--dsw-alias-state-business-primary\)/)

@@ -65,7 +65,9 @@ export function createDutyBar(React) {
         }, tr(qualifierKey))
       : null,
     h('span', {
-      className: 'wp-duty-live', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true',
+      // 有完成提醒时由提醒单独播报，概览静音，避免同一次结果触发两段 polite 播报。
+      className: 'wp-duty-live', role: 'status', 'aria-live': counts.recent > 0 ? 'off' : 'polite',
+      'aria-atomic': 'true',
       style: DUTY_BAR_SR_ONLY,
     }, tr('dutyLive', { working: counts.working, waiting: counts.waiting })))
   }

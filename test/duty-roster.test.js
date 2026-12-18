@@ -374,9 +374,9 @@ test('renders title, counts, filter group, search, status live region and list s
 
   const live = byClass(tree, 'wp-roster-live')[0]
   assert.equal(live.type, 'span')
-  assert.equal(live.props.role, 'status')
-  assert.equal(live.props['aria-live'], 'polite')
-  assert.equal(live.props['aria-atomic'], 'true')
+  assert.equal(live.props.role, undefined, 'unfiltered count changes stay silent')
+  assert.equal(live.props['aria-live'], 'off')
+  assert.equal(live.props['aria-atomic'], undefined)
   assert.equal(textOf(live), '显示 3 / 3 位')
   assert.equal(live.props.style.position, 'absolute')
   assert.equal(byClass(tree, 'wp-roster-empty').length, 0)
@@ -415,7 +415,10 @@ test('filter buttons update aria-pressed, visible rows, counts and the live summ
   filterButton(harness.tree, 'waiting').props.onClick({})
   assert.deepEqual(rowIds(harness.tree), ['reviewer'])
   assert.deepEqual(byClass(harness.tree, 'wp-roster-filter').map(node => node.props['aria-pressed']), [false, true, false])
-  assert.equal(textOf(byClass(harness.tree, 'wp-roster-live')[0]), '显示 1 / 3 位')
+  const filteredLive = byClass(harness.tree, 'wp-roster-live')[0]
+  assert.equal(textOf(filteredLive), '显示 1 / 3 位')
+  assert.equal(filteredLive.props.role, 'status')
+  assert.equal(filteredLive.props['aria-live'], 'polite')
   assert.equal(rowNodes(harness.tree)[0].props.tabIndex, 0)
   assert.equal(rowNodes(harness.tree)[0].props['data-wp-roster-row'], '0')
 
@@ -427,7 +430,10 @@ test('filter buttons update aria-pressed, visible rows, counts and the live summ
 
   filterButton(harness.tree, 'all').props.onClick({})
   assert.deepEqual(rowIds(harness.tree), ['lead', 'reviewer', 'builder'])
-  assert.equal(textOf(byClass(harness.tree, 'wp-roster-live')[0]), '显示 3 / 3 位')
+  const restoredLive = byClass(harness.tree, 'wp-roster-live')[0]
+  assert.equal(textOf(restoredLive), '显示 3 / 3 位')
+  assert.equal(restoredLive.props.role, undefined)
+  assert.equal(restoredLive.props['aria-live'], 'off')
   assert.equal(doc.focusLog.length, 0, 'filtering does not force focus into the list')
 })
 
@@ -666,6 +672,23 @@ test('root changes and empty rosters reset query, filter and roving state', () =
   second.harness.updateProps({ rows: [fresh] })
   assert.deepEqual(rowIds(second.harness.tree), ['r2'])
   assert.deepEqual(byClass(second.harness.tree, 'wp-roster-filter').map(node => node.props['aria-pressed']), [true, false, false])
+})
+
+test('switching root while a row is focused keeps focus on the new roster instead of body', () => {
+  const { harness } = mountRoster(rowsFixture())
+  const { doc } = harness
+  rowNodes(harness.tree)[1].focus()
+  assert.equal(doc.activeElement.props['data-wp-roster-id'], 'reviewer')
+
+  harness.updateProps({ rootId: 'root-2', rows: [row('next', 'Next', false, 'think')] })
+  assert.equal(rowIds(harness.tree)[0], 'next')
+  assert.equal(doc.activeElement, rowNodes(harness.tree)[0])
+  assert.equal(rowNodes(harness.tree)[0].props.tabIndex, 0)
+
+  rowNodes(harness.tree)[0].focus()
+  harness.updateProps({ rootId: 'root-3', rows: [] })
+  assert.equal(doc.activeElement, byClass(harness.tree, 'wp-roster-title')[0])
+  assert.equal(textOf(byClass(harness.tree, 'wp-roster-empty')[0]), '全部工位空闲')
 })
 
 test('empty, loading and error states replace the list with one truthful message', () => {

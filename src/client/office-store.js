@@ -1,5 +1,5 @@
 import { childAddress, collectAgents, pendingRefresh, rootSession } from './agent-tree.js'
-import { activityOf, planSeats } from './seat-plan.js'
+import { activityOf, pendingWaitKind, planPlacements, planPersonas } from './seat-plan.js'
 import { sameOutcome } from './motion.js'
 
 const CONCURRENCY = 4
@@ -16,7 +16,12 @@ function todoCount(items) {
   return { done, total: items.length }
 }
 
-function describeOffice(sessionId, list, statuses, previous, failed) {
+function standbySlotsOf(manifest) {
+  const nodes = manifest?.navigation?.nodes
+  return Array.isArray(nodes) ? nodes.filter(node => node?.kind === 'standby').map(node => node.id) : []
+}
+
+function describeOffice(sessionId, list, statuses, previous, failed, options = {}) {
   const { byId, projectionsBySession } = list
   const rootId = rootSession(sessionId, byId)
   const projection = id => projectionsBySession[id]
@@ -37,7 +42,10 @@ function describeOffice(sessionId, list, statuses, previous, failed) {
     else if (!agent.ready && !view) loading = true
     const status = statuses.get(id)
     const running = status?.running ?? (list.ids?.includes(id) ? byId[id]?.running : undefined)
-    const activity = activityOf({ running, pendingInteraction: status?.pendingInteraction }, view)
+    // 只把等待布尔与 kind 白名单结果交给 activityOf，富交互对象不进入快照边界。
+    const pending = status?.pendingInteraction
+    const waiting = pending !== undefined && pending !== null
+    const activity = activityOf({ running, waiting, waitKind: pendingWaitKind(pending) }, view)
     if (activity.active) {
       const todos = view?.active ? todoCount(values?.todos) : null
       active.push({ agent, activity, todos })
@@ -52,11 +60,30 @@ function describeOffice(sessionId, list, statuses, previous, failed) {
 
   const root = active.find(item => item.agent.id === rootId)
   const children = active.filter(item => item !== root)
-  const plan = planSeats(previous?.rootId === rootId ? previous.seats : {}, children.map(item => item.agent.id))
+  const sameRoot = previous?.rootId === rootId
+  const slots = Array.isArray(options.standbySlots) ? options.standbySlots : standbySlotsOf(options.manifest)
+  const base = sameRoot
+    ? (previous.placements ?? {
+      seats: previous.seats ?? {}, standby: {}, standbyOrder: [], overflow: previous.overflow ?? [],
+    })
+    : { seats: {}, standby: {}, standbyOrder: [], overflow: [] }
+  const plan = planPlacements(base, children.map(item => item.agent.id), slots)
   const seats = { main: root?.agent.id ?? null, ...plan.seats }
+  const placements = {
+    seats,
+    standby: plan.standby,
+    standbyOrder: plan.standbyOrder,
+    overflow: plan.overflow,
+  }
+  const previousPersonas = sameRoot && previous.personas instanceof Map ? previous.personas : new Map()
+  const personas = options.manifest
+    ? planPersonas(options.manifest, active.map(item => item.agent.id), previousPersonas, rootId)
+    : new Map()
   const busy = new Map(active.map(item => [item.agent.id, item]))
-  const office = { rootId, busy, seats, overflow: plan.overflow, outcomes, loading, error }
-  const signature = JSON.stringify([rootId, active, seats, [...outcomes], loading, error])
+  const office = { rootId, busy, seats, placements, personas, overflow: plan.overflow, outcomes, loading, error }
+  const signature = JSON.stringify([
+    rootId, active, placements, [...personas], [...outcomes], loading, error,
+  ])
   return { office, pending, signature }
 }
 
@@ -99,7 +126,7 @@ export function pruneCompletionNotices(notices, office) {
   return next.length === notices.length ? notices : next
 }
 
-export function createOfficeStore(sessionId, sessions, statusSource) {
+export function createOfficeStore(sessionId, sessions, statusSource, options = {}) {
   let snapshot
   let pending = []
   let signature
@@ -126,7 +153,7 @@ export function createOfficeStore(sessionId, sessions, statusSource) {
       if (list.projectionsBySession[id]?.state === 'ready') clearRefreshState(id)
     }
     const model = describeOffice(
-      sessionId, list, statusSource.getSnapshot(), snapshot, failed,
+      sessionId, list, statusSource.getSnapshot(), snapshot, failed, options,
     )
     pending = model.pending
     if (signature !== model.signature) {

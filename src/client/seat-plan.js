@@ -4,10 +4,13 @@ const TOOL_ACTIONS = { terminal: 'terminal', write: 'write', read: 'read', net: 
 const SEAT_WAIT_KINDS = new Set(['approval', 'question', 'plan-review', 'other'])
 const SEAT_FALLBACK_SPECIES = ['capybara', 'owl', 'beaver', 'fox', 'frog', 'duck']
 
-function seatWaitKind(status) {
-  const pending = status?.pendingInteraction
+export function pendingWaitKind(pending) {
   if (pending === undefined || pending === null) return null
   return SEAT_WAIT_KINDS.has(pending?.kind) ? pending.kind : 'other'
+}
+
+function seatWaitKind(status) {
+  return pendingWaitKind(status?.pendingInteraction)
 }
 
 function seatNonNegativeInt(value) {
@@ -19,7 +22,11 @@ function seatOptionalInt(value) {
 }
 
 export function activityOf(status, view) {
-  const waiting = status?.pendingInteraction !== undefined && status?.pendingInteraction !== null
+  const waiting = typeof status?.waiting === 'boolean'
+    ? status.waiting
+    : status?.pendingInteraction !== undefined && status?.pendingInteraction !== null
+  const suppliedWaitKind = status !== null && typeof status === 'object'
+    && Object.prototype.hasOwnProperty.call(status, 'waitKind')
   const running = status?.running ?? view?.active ?? false
   const active = waiting || running === true
   const tool = view?.tool ?? null
@@ -35,7 +42,9 @@ export function activityOf(status, view) {
     turnId: Number.isSafeInteger(view?.turnId) && view.turnId >= 0 ? view.turnId : null,
     since: active && !view?.active ? null : (view?.since ?? null),
     ended: active ? null : (view?.ended ?? null),
-    waitKind: seatWaitKind(status),
+    waitKind: suppliedWaitKind
+      ? (status.waitKind === null || SEAT_WAIT_KINDS.has(status.waitKind) ? status.waitKind : 'other')
+      : seatWaitKind(status),
     callCount: seatNonNegativeInt(view?.callCount),
     failedCount: seatNonNegativeInt(view?.failedCount),
     hostTurn: seatOptionalInt(view?.hostTurn),

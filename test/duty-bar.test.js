@@ -93,7 +93,7 @@ test('the polite live region announces only working and waiting counts', () => {
   const live = lives[0]
   assert.equal(live.type, 'span')
   assert.equal(live.props.role, 'status')
-  assert.equal(live.props['aria-live'], 'polite')
+  assert.equal(live.props['aria-live'], 'off', 'a visible result notice owns the announcement')
   assert.equal(live.props['aria-atomic'], 'true')
   assert.equal(textOf(live), 'dutyLive:{"working":3,"waiting":2}')
   assert.equal(textOf(live).includes('recent'), false)
@@ -103,6 +103,8 @@ test('the polite live region announces only working and waiting counts', () => {
   // Normal state has no other live region or qualifier.
   assert.equal(findAll(tree, node => typeof node.props?.['aria-live'] === 'string').length, 1)
   assert.equal(findAll(tree, node => hasClass(node, 'wp-duty-qualifier')).length, 0)
+  const quiet = DutyBar({ summary: { waiting: 2, working: 3, recent: 0 }, t })
+  assert.equal(findAll(quiet, node => hasClass(node, 'wp-duty-live'))[0].props['aria-live'], 'polite')
 })
 
 test('loading shows a polite status qualifier, but error wins with role alert', () => {

@@ -12,8 +12,11 @@ test('the command id and defaults match the native registry shape', () => {
     'desktop:macos', 'desktop:windows', 'desktop:linux', 'web:macos', 'web:windows',
   ])
   assert.equal('web:linux' in OFFICE_FOCUS_ROSTER_DEFAULTS, false)
-  for (const binding of Object.values(OFFICE_FOCUS_ROSTER_DEFAULTS)) {
-    assert.deepEqual(binding, { code: 'KeyF', modifiers: ['primary', 'shift'] })
+  for (const [profile, binding] of Object.entries(OFFICE_FOCUS_ROSTER_DEFAULTS)) {
+    assert.deepEqual(binding, {
+      code: 'KeyF',
+      modifiers: profile.startsWith('web:') ? ['primary', 'alt'] : ['primary', 'shift'],
+    })
   }
   assert.equal(Object.isFrozen(OFFICE_FOCUS_ROSTER_DEFAULTS), true)
 })
@@ -28,14 +31,19 @@ test('createFocusRosterCommand describes a localized page-region command', () =>
     'desktop:macos': { code: 'KeyF', modifiers: ['primary', 'shift'] },
     'desktop:windows': { code: 'KeyF', modifiers: ['primary', 'shift'] },
     'desktop:linux': { code: 'KeyF', modifiers: ['primary', 'shift'] },
-    'web:macos': { code: 'KeyF', modifiers: ['primary', 'shift'] },
-    'web:windows': { code: 'KeyF', modifiers: ['primary', 'shift'] },
+    'web:macos': { code: 'KeyF', modifiers: ['primary', 'alt'] },
+    'web:windows': { code: 'KeyF', modifiers: ['primary', 'alt'] },
   })
   assert.equal('web:linux' in command.defaults, false)
   assert.deepEqual(command.regions, ['page'])
   assert.deepEqual(command.modals, [])
   assert.equal(typeof command.resolve, 'function')
   for (const key of Object.keys(command.defaults)) assert.notEqual(command.defaults[key], OFFICE_FOCUS_ROSTER_DEFAULTS[key])
+  // DSH 的 session.fork 在 Web 上占用 primary+shift+KeyF；Web 默认不能撞上它。
+  for (const profile of ['web:macos', 'web:windows']) {
+    assert.notDeepEqual(command.defaults[profile], { code: 'KeyF', modifiers: ['primary', 'shift'] })
+    assert.deepEqual(command.defaults[profile], { code: 'KeyF', modifiers: ['primary', 'alt'] })
+  }
   // The label falls back to the raw key without a translator.
   assert.equal(createFocusRosterCommand(undefined, () => null).label(), 'shortcutsGlobal')
 })
@@ -50,6 +58,20 @@ test('the resolver passes while a modal is open without probing for a target', (
     assert.deepEqual(command.resolve({ modal, region: 'page', target: null }), { status: 'pass' })
   }
   assert.equal(probes, 0)
+})
+
+test('the resolver passes outside the page region (desktop priority path included)', () => {
+  let probes = 0
+  const command = createFocusRosterCommand(t, () => {
+    probes++
+    return () => {}
+  })
+  for (const region of ['composer', 'terminal', 'sidebar']) {
+    assert.deepEqual(command.resolve({ modal: null, region, target: null }), { status: 'pass' })
+  }
+  assert.equal(probes, 0)
+  assert.equal(command.resolve({ modal: null, region: 'page', target: null }).status, 'handled')
+  assert.equal(probes, 1)
 })
 
 test('the resolver passes when no visible office can take the shortcut', () => {

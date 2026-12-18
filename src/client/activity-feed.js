@@ -6,14 +6,14 @@ export const ACTIVITY_FEED_CSS = `
 .wp-activity-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
 .wp-activity-title{margin:0;color:var(--dsw-alias-label-primary);font-size:12px;font-weight:600;line-height:18px}
 .wp-activity-count{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;font-variant-numeric:tabular-nums}
-.wp-activity-clear,.wp-activity-more{box-sizing:border-box;min-height:28px;margin:0;padding:4px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:16px;cursor:pointer}
+.wp-activity-clear,.wp-activity-more{box-sizing:border-box;min-height:28px;margin:0;padding:4px 8px;border:1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 48%, transparent);border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:16px;cursor:pointer}
 .wp-activity-clear{margin-left:auto}
 .wp-activity-clear:hover,.wp-activity-more:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .wp-activity-more{align-self:flex-start}
-.wp-activity-hint{margin:0;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;overflow-wrap:anywhere}
+.wp-activity-hint{margin:0;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:16px;overflow-wrap:anywhere}
 .wp-activity-list{display:flex;flex-direction:column;gap:2px;min-width:0;margin:0;padding:0;list-style:none}
 .wp-activity-item{display:flex;align-items:baseline;gap:8px;min-width:0;margin:0;padding:2px 0}
-.wp-activity-time{flex:none;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;font-variant-numeric:tabular-nums}
+.wp-activity-time{flex:none;color:var(--dsw-alias-label-secondary);font-size:11px;line-height:16px;font-variant-numeric:tabular-nums}
 .wp-activity-text{flex:1 1 auto;min-width:0;color:var(--dsw-alias-label-primary);font-size:12px;line-height:18px;overflow-wrap:anywhere}
 .wp-activity-empty{margin:0;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}
 .wp-activity-title:focus-visible,.wp-activity-clear:focus-visible,.wp-activity-more:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}

@@ -12,15 +12,15 @@ export const DUTY_ROSTER_CSS = `
 .wp-roster-count{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;font-variant-numeric:tabular-nums}
 .wp-roster-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
 .wp-roster-filters{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
-.wp-roster-filter{display:inline-flex;align-items:center;gap:4px;box-sizing:border-box;min-height:28px;margin:0;padding:4px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:16px;cursor:pointer;-webkit-appearance:none;appearance:none}
+.wp-roster-filter{display:inline-flex;align-items:center;gap:4px;box-sizing:border-box;min-height:28px;margin:0;padding:4px 8px;border:1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 48%, transparent);border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:16px;cursor:pointer;-webkit-appearance:none;appearance:none}
 .wp-roster-filter:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .wp-roster-filter[aria-pressed="true"]{border-color:var(--dsw-alias-state-business-primary);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
-.wp-roster-filter-count{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
+.wp-roster-filter-count{color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
 .wp-roster-search{display:flex;align-items:center;gap:4px;flex:1 1 140px;min-width:0}
-.wp-roster-input{flex:1 1 auto;min-width:0;box-sizing:border-box;min-height:28px;margin:0;padding:4px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:16px;-webkit-appearance:none;appearance:none}
-.wp-roster-input::placeholder{color:var(--dsw-alias-label-tertiary);opacity:1}
+.wp-roster-input{flex:1 1 auto;min-width:0;box-sizing:border-box;min-height:28px;margin:0;padding:4px 8px;border:1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 48%, transparent);border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:16px;-webkit-appearance:none;appearance:none}
+.wp-roster-input::placeholder{color:var(--dsw-alias-label-secondary);opacity:1}
 .wp-roster-input::-webkit-search-cancel-button,.wp-roster-input::-webkit-search-decoration{-webkit-appearance:none;appearance:none}
-.wp-roster-clear{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:28px;height:28px;margin:0;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:15px;line-height:1;cursor:pointer}
+.wp-roster-clear{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;width:28px;height:28px;margin:0;padding:0;border:1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 48%, transparent);border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:15px;line-height:1;cursor:pointer}
 .wp-roster-clear:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .wp-roster-list{display:flex;flex-direction:column;gap:2px;min-width:0;margin:0;padding:0;list-style:none}
 .wp-roster-item{min-width:0;margin:0;padding:0}
@@ -34,7 +34,7 @@ export const DUTY_ROSTER_CSS = `
 .wp-roster-status{flex:none;color:var(--dsw-alias-label-secondary);font-size:12px;white-space:nowrap}
 .wp-roster-empty-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
 .wp-roster-empty{margin:0;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}
-.wp-roster-reset{box-sizing:border-box;min-height:28px;margin:0;padding:4px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:16px;cursor:pointer}
+.wp-roster-reset{box-sizing:border-box;min-height:28px;margin:0;padding:4px 8px;border:1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 48%, transparent);border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:16px;cursor:pointer}
 .wp-roster-reset:hover{background:var(--dsw-alias-interactive-bg-hover)}
 .wp-roster-title:focus-visible,.wp-roster-row:focus-visible,.wp-roster-filter:focus-visible,.wp-roster-input:focus-visible,.wp-roster-clear:focus-visible,.wp-roster-reset:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
 @media(pointer:coarse){.wp-roster-row{min-height:44px}.wp-roster-input{min-height:44px;font-size:16px}.wp-roster-clear{width:44px;height:44px}.wp-roster-filter,.wp-roster-reset{min-height:44px}}
@@ -120,6 +120,7 @@ export function createDutyRoster(React) {
 
     const visible = filterRoster(list, { query: activeQuery, status: activeFilter }, nameOf)
     const counts = countRoster(list)
+    const liveAnnounce = activeFilter !== 'all' || normalizeRosterQuery(activeQuery) !== ''
     const visibleKey = visible.map(row => row.id).join('\u0000')
     const selectedVisibleIndex = visible.findIndex(row => row.id === selectedId)
     const focusedVisibleIndex = staleRoot ? -1 : visible.findIndex(row => row.id === focusedId)
@@ -157,10 +158,16 @@ export function createDutyRoster(React) {
     React.useEffect(() => {
       if (rootRef.current === rootId) return
       rootRef.current = rootId
+      const hadRowFocus = focusedRowIdRef.current !== null
       focusedRowIdRef.current = null
       setFocusedId(null)
       setFilter('all')
       setQuery('')
+      // 根会话切换会替换所有行；原本聚焦行时把焦点落到新名册首行或标题，不掉到 body。
+      if (hadRowFocus) {
+        if (visible.length > 0) focusRowAt(0)
+        else if (titleRef.current && typeof titleRef.current.focus === 'function') titleRef.current.focus()
+      }
     }, [rootId])
 
     // The next shift starts clean after everyone has left.
@@ -337,7 +344,9 @@ export function createDutyRoster(React) {
           }, h('span', { 'aria-hidden': 'true' }, '×'))
           : null)),
     h('span', {
-      className: 'wp-roster-live', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true',
+      // 未筛选/未搜索时不播报人数变化；结果提醒与 DutyBar 负责其余播报。
+      className: 'wp-roster-live', role: liveAnnounce ? 'status' : undefined,
+      'aria-live': liveAnnounce ? 'polite' : 'off', 'aria-atomic': liveAnnounce ? 'true' : undefined,
       style: DUTY_ROSTER_SR_ONLY,
     }, tr('rosterShown', { shown: visible.length, total: list.length })),
     visible.length > 0
