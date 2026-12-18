@@ -1,10 +1,10 @@
 export function createDetailComponents(React, MANIFEST, ASSET_IMAGES, formatDuration) {
   const h = React.createElement
-  const ACTIONS = MANIFEST.actions
-  const ANIMALS = MANIFEST.animals
-  const FRAME_W = MANIFEST.frame.width
-  const FRAME_H = MANIFEST.frame.height
   const img = path => ASSET_IMAGES[path] || ''
+  const FALLBACK_TONE = {
+    fur: '#b88b67', furLight: '#e0bea0', furDark: '#7e5b40',
+    belly: '#f5e6d6', accent: '#e07055', ink: '#3b2b24',
+  }
   const DC_TONE = {
     wait: 'var(--dsw-alias-state-warn-primary)',
     run: 'var(--dsw-alias-state-business-primary)',
@@ -74,21 +74,40 @@ export function createDetailComponents(React, MANIFEST, ASSET_IMAGES, formatDura
     return now
   }
 
-  function Portrait({ species, row }) {
-    const sheet = ANIMALS?.[species] ? img(ANIMALS[species].sheet) : ''
-    if (!sheet) return null
-    const scale = 2
+  function Portrait({ species, action }) {
+    const actor = MANIFEST.actors?.[species]
+    const tone = actor?.tone ?? FALLBACK_TONE
+    const clips = actor?.art?.clips
+    const path = clips?.[action] || clips?.think
+    const clip = path ? img(path) : ''
+    if (clip) {
+      return h('div', {
+        'aria-hidden': 'true',
+        style: {
+          flex: 'none', width: 60, height: 72, display: 'flex', alignItems: 'center',
+          justifyContent: 'center', borderRadius: 14, overflow: 'hidden',
+          background: 'var(--dsw-alias-bg-layer-1)',
+        },
+      }, h('img', {
+        src: clip, alt: '', draggable: false,
+        style: { width: '100%', height: '100%', objectFit: 'contain', display: 'block' },
+      }))
+    }
+    // 无人工作品时的非像素 2.5D 占位头像；按物种色板生成，不读取雪碧图。
     return h('div', {
-      'aria-hidden': 'true',
+      className: 'wp-portrait-fallback', 'aria-hidden': 'true',
       style: {
-        flex: 'none', width: FRAME_W * scale, height: FRAME_H * scale,
-        backgroundImage: `url(${sheet})`,
-        backgroundSize: `${6 * FRAME_W * scale}px ${9 * FRAME_H * scale}px`,
-        backgroundPosition: `0 ${-row * FRAME_H * scale}px`,
-        backgroundRepeat: 'no-repeat', imageRendering: 'pixelated', borderRadius: 6,
-        backgroundColor: 'var(--dsw-alias-bg-layer-1)',
+        flex: 'none', position: 'relative', width: 56, height: 64, borderRadius: 20,
+        overflow: 'hidden', background: `radial-gradient(circle at 35% 24%, ${tone.furLight}, ${tone.fur} 62%, ${tone.furDark})`,
+        boxShadow: 'inset -4px -6px 10px rgba(55, 32, 18, 0.15), inset 3px 3px 6px rgba(255, 255, 255, 0.25)',
       },
-    })
+    },
+    h('span', { style: { position: 'absolute', left: 7, top: 5, width: 14, height: 14, borderRadius: '50%', background: tone.furDark } }),
+    h('span', { style: { position: 'absolute', right: 7, top: 5, width: 14, height: 14, borderRadius: '50%', background: tone.furDark } }),
+    h('span', { style: { position: 'absolute', left: 16, top: 27, width: 5, height: 7, borderRadius: '50%', background: tone.ink } }),
+    h('span', { style: { position: 'absolute', right: 16, top: 27, width: 5, height: 7, borderRadius: '50%', background: tone.ink } }),
+    h('span', { style: { position: 'absolute', left: 20, top: 38, width: 16, height: 11, borderRadius: '50%', background: tone.belly, opacity: 0.9 } }),
+    h('span', { style: { position: 'absolute', left: '50%', bottom: 5, transform: 'translateX(-50%)', width: 38, height: 10, borderRadius: 7, background: tone.accent, boxShadow: 'inset 0 -3px 4px rgba(60, 25, 20, 0.18)' } }))
   }
 
   const dcButton = primary => ({
@@ -133,7 +152,7 @@ export function createDetailComponents(React, MANIFEST, ASSET_IMAGES, formatDura
     const now = useNow(running && visible === true && Number.isFinite(activity?.since))
     const status = statusOf(activity)
     const name = agentName(agent, t)
-    const actionRow = seat && typeof ACTIONS === 'object' && ACTIONS?.[running ? activity.action : 'think']
+    const portraitAction = running ? activity.action : (activity?.waiting ? 'wait' : 'think')
     const rows = [h('div', { key: 'status', style: { display: 'flex', alignItems: 'center', gap: 6 } },
       h('span', {
         'aria-hidden': 'true',
@@ -170,7 +189,7 @@ export function createDetailComponents(React, MANIFEST, ASSET_IMAGES, formatDura
       },
     },
     h('div', { style: { display: 'flex', gap: 10, alignItems: 'center' } },
-      seat ? h(Portrait, { species: seat.species, row: actionRow ? actionRow.row : 0 }) : null,
+      seat ? h(Portrait, { species: seat.species, action: portraitAction }) : null,
       h('div', { style: { minWidth: 0, flex: 1 } },
         h('div', {
           id: titleId,

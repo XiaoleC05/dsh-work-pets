@@ -92,3 +92,15 @@ test('root failure or blocked notice stays single and ends with its outcome', ()
   notices = pruneCompletionNotices(notices, office({ busy: ['root'] }))
   assert.deepEqual(notices, [])
 })
+
+test('turnId separates same-millisecond outcomes with the same ended kind', () => {
+  const stale = { ...notice(child, 'done', 10), turnId: 1 }
+  const current = { ...notice(child, 'done', 10), turnId: 2 }
+  const movedOn = office({ outcomes: [['child', { ended: 'done', since: 10, turnId: 2 }]] })
+  assert.deepEqual(pruneCompletionNotices([stale], movedOn), [])
+  assert.deepEqual(pruneCompletionNotices([current], movedOn), [current])
+  const wrongKind = office({ outcomes: [['child', { ended: 'failed', since: 10, turnId: 2 }]] })
+  assert.deepEqual(pruneCompletionNotices([current], wrongKind), [])
+  const legacy = office({ outcomes: [['child', { ended: 'done', since: 10 }]] })
+  assert.deepEqual(pruneCompletionNotices([notice(child, 'done', 10)], legacy).length, 1)
+})

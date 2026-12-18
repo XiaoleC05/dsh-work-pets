@@ -121,3 +121,32 @@ test('projection refresh retries stop after the bounded attempt count', async ()
   assert.equal(office.getSnapshot().error, true)
   unsubscribe()
 })
+
+test('turnId flows through active activity and ended outcomes', () => {
+  const list = fixture()
+  list.projectionsBySession.child = ready({
+    workPets: { active: true, since: 10, turnId: 4, tool: 'read', parallel: 1, ended: null },
+  })
+  let status = new Map([['root', { running: false }], ['child', { running: true }]])
+  const statusListeners = new Set()
+  const sessions = {
+    list: { getSnapshot: () => list, subscribe: () => () => {} },
+    refreshProjections: async () => {},
+  }
+  const statusSource = {
+    getSnapshot: () => status,
+    subscribe(listener) { statusListeners.add(listener); return () => statusListeners.delete(listener) },
+  }
+  const office = createOfficeStore('root', sessions, statusSource)
+  const first = office.getSnapshot()
+  assert.equal(first.busy.get('child').activity.turnId, 4)
+  assert.equal(office.getSnapshot(), first)
+  office.subscribe(() => {})
+  list.projectionsBySession.child = ready({
+    workPets: { active: false, since: 10, turnId: 4, tool: null, parallel: 0, ended: 'done' },
+  })
+  status = new Map([['root', { running: false }], ['child', { running: false }]])
+  for (const listener of statusListeners) listener()
+  assert.deepEqual(office.getSnapshot().outcomes.get('child'), { ended: 'done', since: 10, turnId: 4 })
+  assert.equal(office.getSnapshot().busy.has('child'), false)
+})

@@ -15,6 +15,7 @@ export function activityOf(status, view) {
     action,
     waiting,
     parallel: active && view?.active ? view.parallel : 0,
+    turnId: Number.isSafeInteger(view?.turnId) && view.turnId >= 0 ? view.turnId : null,
     since: active && !view?.active ? null : (view?.since ?? null),
     ended: active ? null : (view?.ended ?? null),
   }

@@ -1,7 +1,7 @@
 {
   "name": "dsh-work-pets",
-  "version": "0.2.2",
-  "description": "DSH 右侧栏像素动物办公室：用真实状态驱动六工位动物，跟随当前会话的智能体树。",
+  "version": "0.3.0",
+  "description": "DSH 右侧栏 2.5D 等距动物办公室：用真实状态驱动六工位动物，跟随当前会话的智能体树。",
   "private": true,
   "type": "module",
   "author": "XiaoleC05",
@@ -30,9 +30,9 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "check": "node scripts/check-syntax.mjs",
-    "build:assets": "node scripts/build-assets.mjs",
+    "build:assets": "node scripts/check-assets.mjs",
     "build:client": "node scripts/build-client.mjs",
-    "build": "node scripts/build-assets.mjs && node scripts/build-client.mjs"
+    "build": "node scripts/check-assets.mjs && node scripts/build-client.mjs"
   },
   "engines": {
     "node": ">=22",

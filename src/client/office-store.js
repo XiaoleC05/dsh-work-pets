@@ -1,5 +1,6 @@
 import { childAddress, collectAgents, pendingRefresh, rootSession } from './agent-tree.js'
 import { activityOf, planSeats } from './seat-plan.js'
+import { sameOutcome } from './motion.js'
 
 const CONCURRENCY = 4
 const MAX_REFRESH_ATTEMPTS = 3
@@ -41,7 +42,11 @@ function describeOffice(sessionId, list, statuses, previous, failed) {
       const todos = view?.active ? todoCount(values?.todos) : null
       active.push({ agent, activity, todos })
     } else if (view?.ended) {
-      outcomes.set(id, { ended: view.ended, since: view.since })
+      outcomes.set(id, {
+        ended: view.ended,
+        since: view.since,
+        turnId: Number.isSafeInteger(view.turnId) && view.turnId >= 0 ? view.turnId : null,
+      })
     }
   }
 
@@ -89,7 +94,7 @@ export function pruneCompletionNotices(notices, office) {
     const id = notice.agent?.id
     if (office.busy.has(id)) return false
     const outcome = office.outcomes.get(id)
-    return outcome !== undefined && outcome.ended === notice.ended && outcome.since === notice.since
+    return outcome !== undefined && sameOutcome(notice, outcome)
   })
   return next.length === notices.length ? notices : next
 }

@@ -29,11 +29,15 @@ test('pending refresh lists unloaded children only', () => {
 test('activity: waiting beats tools, idle hides history', () => {
   const view = { active: true, tool: 'terminal', parallel: 2, ended: null, since: 5 }
   assert.equal(activityOf({ running: true }, view).action, 'terminal')
+  assert.equal(activityOf({ running: true }, view).turnId, null)
+  assert.equal(activityOf({ running: true }, { ...view, turnId: 7 }).turnId, 7)
+  assert.equal(activityOf({ running: true, pendingInteraction: { kind: 'q' } }, { ...view, turnId: 3 }).turnId, 3)
   assert.equal(activityOf({ running: true, pendingInteraction: { kind: 'approval' } }, view).action, 'wait')
   assert.equal(activityOf({ running: true }, { ...view, tool: null, parallel: 0 }).action, 'think')
   const idle = activityOf({ running: false }, { active: false, tool: null, parallel: 0, ended: 'done', since: 9 })
   assert.equal(idle.active, false)
   assert.equal(idle.action, 'idle')
+  assert.equal(activityOf({ running: false }, { active: false, turnId: -1, since: 9 }).turnId, null)
   assert.equal(activityOf(undefined, undefined).active, false)
   assert.equal(activityOf({ running: false, pendingInteraction: { kind: 'q' } }, undefined).active, true)
 })

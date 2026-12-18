@@ -15,9 +15,16 @@ const React = {
   useState(initial) { return [typeof initial === 'function' ? initial() : initial, () => {}] },
 }
 const manifest = {
-  actions: { think: { row: 0 }, terminal: { row: 1 } },
-  animals: { capybara: { sheet: 'capybara.png' } },
-  frame: { width: 32, height: 32 },
+  actors: {
+    capybara: {
+      labelKey: 'animal_capybara',
+      tone: {
+        fur: '#b88b67', furLight: '#e0bea0', furDark: '#7e5b40',
+        belly: '#f5e6d6', accent: '#e07055', ink: '#3b2b24',
+      },
+      art: null,
+    },
+  },
 }
 const createDetailComponents = new Function(
   'React', 'MANIFEST', 'ASSET_IMAGES', 'formatDuration',
@@ -50,6 +57,16 @@ function containsNode(node, target) {
   if (!node || typeof node !== 'object') return false
   if (node === target) return true
   return (node.children ?? []).some(child => containsNode(child, target))
+}
+
+function findComponent(node, name) {
+  if (!node || typeof node !== 'object') return undefined
+  if (typeof node.type === 'function' && node.type.name === name) return node
+  for (const child of node.children ?? []) {
+    const match = findComponent(child, name)
+    if (match) return match
+  }
+  return undefined
 }
 
 test('status keys follow real state only', () => {
@@ -193,4 +210,33 @@ test('overflow list renders an accessible button', () => {
   assert.equal(button?.props.type, 'button')
   assert.equal(button?.props.className, 'wp-overflow-button')
   assert.equal(button?.props.style.minHeight, 44)
+})
+
+test('detail portrait uses a non-pixel fallback and switches to an actor clip when supplied', () => {
+  const withSeat = mod.DetailCard({
+    agent: { id: 'root', depth: 0 },
+    activity: { active: true, action: 'write', since: 1, parallel: 1 },
+    seat: { species: 'capybara' }, t, onClose() {}, visible: false,
+  })
+  const portraitNode = findComponent(withSeat, 'Portrait')
+  assert.ok(portraitNode)
+  const portrait = portraitNode.type(portraitNode.props)
+  const fallback = findElementWithProp(portrait, 'className', 'wp-portrait-fallback')
+  assert.ok(fallback)
+  assert.equal(JSON.stringify(portrait).includes('imageRendering'), false)
+  const withArt = structuredClone(manifest)
+  withArt.actors.capybara.art = { clips: { write: 'actors/capybara/write.webp' } }
+  const artMod = createDetailComponents(
+    React, withArt, { 'actors/capybara/write.webp': 'data:image/webp;base64,test' }, () => '00:00:01',
+  )
+  const withClip = artMod.DetailCard({
+    agent: { id: 'root', depth: 0 },
+    activity: { active: true, action: 'write', since: 1, parallel: 1 },
+    seat: { species: 'capybara' }, t, onClose() {}, visible: false,
+  })
+  const clipNode = findComponent(withClip, 'Portrait')
+  const clipPortrait = clipNode.type(clipNode.props)
+  const image = findElement(clipPortrait, 'img')
+  assert.equal(image?.props.src, 'data:image/webp;base64,test')
+  assert.equal(findElementWithProp(clipPortrait, 'className', 'wp-portrait-fallback'), undefined)
 })

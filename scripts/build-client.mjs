@@ -4,36 +4,42 @@ import { createHash } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
+import { assetMime, collectAssetRefs, validateManifest } from '../src/shared/scene.js'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const zh = JSON.parse(readFileSync(join(root, 'locale/zh.json'), 'utf8'))
 const en = JSON.parse(readFileSync(join(root, 'locale/en.json'), 'utf8'))
 const manifestJSON = readFileSync(join(root, 'assets/manifest.json'), 'utf8')
+const manifest = JSON.parse(manifestJSON)
+const checked = validateManifest(manifest)
+if (!checked.ok) {
+  console.error('invalid assets/manifest.json:\n' + checked.errors.map(error => ' - ' + error).join('\n'))
+  process.exit(1)
+}
 
 function assetDataUrl(path) {
-  const file = join(root, 'assets', path)
-  return existsSync(file) ? 'data:image/png;base64,' + readFileSync(file).toString('base64') : ''
+  const file = join(root, 'assets', ...path.split('/'))
+  if (!existsSync(file)) throw new Error('missing art asset: ' + path)
+  const mime = assetMime(path)
+  if (!mime) throw new Error('unsupported art asset: ' + path)
+  return 'data:' + mime + ';base64,' + readFileSync(file).toString('base64')
 }
 
 const images = {}
-const manifest = JSON.parse(manifestJSON)
-images[manifest.scene.back] = assetDataUrl(manifest.scene.back)
-for (const seat of manifest.scene.seats) {
-  images[seat.desk.off] = assetDataUrl(seat.desk.off)
-  images[seat.desk.on] = assetDataUrl(seat.desk.on)
-}
-for (const animal of Object.values(manifest.animals)) images[animal.sheet] = assetDataUrl(animal.sheet)
+for (const path of collectAssetRefs(manifest)) images[path] = assetDataUrl(path)
 
 function stripModule(file) {
   return readFileSync(join(root, file), 'utf8')
-    .replace(/^import\s.*$/gmu, '')
+    .replace(/^import\s+[\s\S]*?from\s+['"][^'"]+['"]\s*;?\s*$/gmu, '')
     .replace(/^export\s+(const|function|class)\s/gmu, '$1 ')
     .replace(/^export\s+\{[^}]*\}\s*;?\s*$/gmu, '')
     .trim()
 }
 
 const modules = [
+  ['src/shared/iso.js', 'iso'],
+  ['src/shared/scene.js', 'scene'],
   ['src/host/tool-category.js', 'tool-category'],
   ['src/client/tooltip.js', 'ui-tooltip'],
   ['src/client/constants.js', 'constants'],
@@ -41,8 +47,9 @@ const modules = [
   ['src/client/seat-plan.js', 'seat-plan'],
   ['src/client/session-panel.js', 'session-panel'],
   ['src/client/office-controller.js', 'office-controller'],
-  ['src/client/office-store.js', 'office-store'],
   ['src/client/motion.js', 'motion'],
+  ['src/client/office-store.js', 'office-store'],
+  ['src/client/stage-model.js', 'stage-model'],
   ['src/client/detail-card.js', 'detail-card'],
   ['src/client/client-runtime.js', 'client-runtime'],
 ]
@@ -72,4 +79,6 @@ writeFileSync(output, out, 'utf8')
 execFileSync(process.execPath, ['--check', output], { stdio: 'pipe' })
 const bytes = Buffer.byteLength(out, 'utf8')
 const hash = createHash('sha256').update(out, 'utf8').digest('hex')
-process.stdout.write(`wrote client.js (${out.length} chars, ${bytes} bytes, sha256 ${hash})\n`)
+process.stdout.write(
+  `wrote client.js (${out.length} chars, ${bytes} bytes, ${Object.keys(images).length} art refs, sha256 ${hash})\n`,
+)

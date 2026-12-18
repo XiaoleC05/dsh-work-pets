@@ -1,14 +1,19 @@
 {
   "meta": {
     "title": "动物办公室",
-    "description": "像素小动物坐在工位上，由真实智能体状态驱动。从会话标题栏的门图标打开。",
+    "description": "2.5D 等距动物办公室：六个工位、茶室、运动区和休息区，由真实智能体状态驱动。从会话标题栏的门图标打开。",
     "detail": "docs/DETAIL.zh.md"
   },
   "doorOpen": "打开办公室",
   "doorClose": "关闭办公室",
   "tabTitle": "办公室",
   "tabGuideTitle": "动物办公室",
-  "tabGuideDesc": "把你的智能体变成坐在工位上的像素小动物。",
+  "tabGuideDesc": "把你的智能体放进 2.5D 等距办公室，工位、流转和提醒都由真实状态驱动。",
+  "zone_office": "办公区",
+  "zone_tea": "茶室",
+  "zone_fitness": "运动区",
+  "zone_rest": "休息区",
+  "zone_entrance": "入口",
   "think": "思考中",
   "read": "阅读中",
   "search": "搜索中",
