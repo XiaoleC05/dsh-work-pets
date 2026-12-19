@@ -61,10 +61,6 @@ export function makeStudioGeometry(projection) {
   return { point, rect }
 }
 
-export function metalButton(x, y, dark = false) {
-  return dot(x, y + 0.5, 2.3, '#242827') + dot(x, y, 1.65, dark ? '#839491' : '#d3bd9d')
-}
-
 export function slab(x, y, w, d, thickness, colors, corner = 3) {
   const [top, front, highlight, texture] = colors
   return box(x + 1.5, y + 2, w, d + thickness, corner, '#1b1b19', { opacity: 0.51 })
