@@ -6,11 +6,12 @@ export const STAGE_SPRITE = Object.freeze({ width: 80, height: 102 })
 /** 共享椅子图层：背面视角，画在画布左上角，按座位锚点定位在角色前面。rise 为盒顶高出座位锚点的像素，ahead 为领先角色的深度。 */
 export const STAGE_CHAIR = Object.freeze({ width: 84, height: 57, rise: 34, ahead: 0.3 })
 /** 桌面显示器：位于桌子后缘中线，屏幕朝向观众。屏幕矩形相对显示器原点。 */
-export const DESK_MONITOR = Object.freeze({ centerX: 0.5, offsetY: 14.5, screenX: -24.8, screenY: -32.4, screenWidth: 49.6, screenHeight: 28 })
+export const DESK_MONITOR = Object.freeze({ centerX: 0.5, offsetY: 0, screenX: -38, screenY: -20, screenWidth: 76, screenHeight: 41 })
 const ACTOR_TARGET = { width: 76, height: 89, minimum: 24 }
 const LABEL_HEIGHT = 22
 const LABEL_GAP = 6
-const FRONT_NAMEPLATE_MIN_WIDTH = 560
+const FRONT_NAMEPLATE_MIN_WIDTH = 0
+const TWO_LINE_MIN_WIDTH = 420
 const MIN_PLATE_WIDTH = 48
 const BAY_SPACING = MIN_PLATE_WIDTH + 2
 const STAGE_LABEL_MARGIN = 4
@@ -76,21 +77,22 @@ function overlaps(a, b) {
     && a.top < b.top + b.height && a.top + a.height > b.top
 }
 
-function frontNameplate(actor, scale, projection) {
+function frontNameplate(actor, scale, projection, stageWidth) {
   const desk = actor.seat?.desk
-  const width = Math.max(MIN_PLATE_WIDTH, Math.round((desk ? 98 : 84) * scale))
-  const height = scale < 0.55 ? 16 : 18
+  const twoLine = stageWidth >= TWO_LINE_MIN_WIDTH
+  const width = Math.max(MIN_PLATE_WIDTH, Math.round((desk ? 96 : 84) * scale))
+  const height = twoLine ? 30 : (scale < 0.55 ? 16 : 18)
   if (desk) {
     // 名牌贴在椅子背面中央；高度固定，所以按椅背中线上下居中。
     return {
       left: actor.anchor.x * scale - width / 2,
       top: (actor.anchor.y - STAGE_CHAIR.rise / 2) * scale - height / 2,
-      width, height, kind: 'desk',
+      width, height, kind: 'desk', twoLine,
     }
   }
   return {
     left: actor.anchor.x * scale - width / 2,
-    top: actor.anchor.y * scale + Math.max(1, 4 * scale), width, height, kind: 'standby',
+    top: actor.anchor.y * scale + Math.max(1, 4 * scale), width, height, kind: 'standby', twoLine,
   }
 }
 
@@ -158,7 +160,7 @@ export function placeStageLabels(actors, selected, scale, stageWidth, stageHeigh
     && ![...labels.values()].some(other => overlaps(box, other))
   for (const { actor, index } of order) {
     if (front) {
-      const box = frontNameplate(actor, scale, projection)
+      const box = frontNameplate(actor, scale, projection, stageWidth)
       const bay = centers.get(actor.agentId)
       if (bay !== undefined) box.left = bay - box.width / 2
       if (fits(box, index)) labels.set(actor.agentId, box)

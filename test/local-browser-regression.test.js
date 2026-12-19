@@ -147,8 +147,8 @@ function validObserved() {
   return {
     layout: {
       stacked: true, sideBySide: true, zoneSigns: 'tea,fitness,rest,standby',
-      noOverflow: true, fullscreen: true, themeContrast: true, deskNameplates: '1,6,6',
-      nameplatesAligned: true, activityInView: true, rosterEndReachable: true,
+      noOverflow: true, fullscreen: true, themeContrast: true, deskNameplates: '6,6,6',
+      nameplatesAligned: true, twoLine: 9, activityInView: true, rosterEndReachable: true,
       compactActivity: true, compactZones: true, queueShown: true, standbyPlates: 'foxtrot,golf,hotel',
       tooltipFollows: true, tooltipWithdraws: true,
       roomSizes: [[360, 336], [768, 744], [923, 899], [924, 900], [960, 936], [1280, 940]],
@@ -256,8 +256,9 @@ test('scenario summary rejects each failed invariant with a readable check name 
     ['finish.queue', o => { o.finish.stable.queueCleared = false }, /clears the queue count/],
     ['layout.stacked', o => { o.layout.stacked = false }, /one column/],
     ['layout.wide', o => { o.layout.sideBySide = false }, /side by side/],
-    ['layout.deskNameplates', o => { o.layout.deskNameplates = '1,1,6' }, /all six occupied desks/],
+    ['layout.deskNameplates', o => { o.layout.deskNameplates = '1,1,6' }, /every occupied desk shows its nameplate/],
     ['layout.nameplateHits', o => { o.layout.nameplatesAligned = false }, /cover their own click targets/],
+    ['layout.twoLine', o => { o.layout.twoLine = 3 }, /wide nameplates show the current work/],
     ['layout.activityInView', o => { o.layout.activityInView = false }, /activity heading visible/],
     ['layout.rosterEnd', o => { o.layout.rosterEndReachable = false }, /last roster entry/],
     ['layout.shrink', o => { o.layout.roomSizes[3][1] = 576 }, /never shrinks/],

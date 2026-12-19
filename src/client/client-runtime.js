@@ -280,48 +280,50 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
     return activity.action && activity.action !== 'idle' ? activity.action : 'idle'
   }
 
-  function screenShapes(action) {
-    const parts = [['rect', { x: 0, y: 0, width: 49.6, height: 28, fill: SCREEN_BG[action] ?? SCREEN_BG.idle }]]
+  /** 屏幕内容：左侧图标、右侧动作文字；空位时熄屏。 */
+  function screenShapes(action, label) {
+    const dark = action === 'read' || action === 'write'
+    const parts = [['rect', { x: 0, y: 0, width: 76, height: 41, fill: SCREEN_BG[action] ?? SCREEN_BG.idle }]]
     const bar = (x, y, width, height, fill) => parts.push(['rect', { x, y, width, height, fill }])
     if (action === 'think') {
-      bar(0, 0, 49.6, 3.4, '#24343f')
-      ;[16, 24.8, 33.6].forEach((x, index) => parts.push(['circle', { cx: x, cy: 16, r: 3, fill: '#cfe3ee', opacity: 0.45 + index * 0.25 }]))
+      ;[7, 13.5, 20].forEach((x, index) => parts.push(['circle', { cx: x, cy: 14, r: 2.6, fill: '#cfe3ee', opacity: 0.45 + index * 0.25 }]))
     } else if (action === 'read' || action === 'write') {
-      bar(6, 3, 37.6, 22, '#ffffff')
-      ;[7, 11.5, 16].forEach(y => bar(9, y, 31, 1.8, '#8fa3ad'))
-      if (action === 'read') bar(9, 20.5, 20, 1.8, '#8fa3ad')
-      else bar(9, 20.5, 2.2, 2.6, '#e60012')
+      bar(4, 5, 21, 22, '#ffffff')
+      ;[9, 14, 19].forEach(y => bar(7, y, 15, 2, '#8fa3ad'))
+      if (action === 'read') bar(7, 24, 9, 2, '#8fa3ad')
+      else bar(7, 23.5, 2.2, 3, '#e60012')
     } else if (action === 'terminal') {
-      bar(4, 6, 22, 2, '#7fd6a0')
-      bar(4, 11, 30, 2, '#4f9c74')
-      bar(4, 16, 16, 2, '#4f9c74')
-      bar(4, 21, 6, 2, '#cfe9d8')
+      bar(4, 7, 13, 2.2, '#7fd6a0')
+      bar(4, 13, 19, 2.2, '#4f9c74')
+      bar(4, 19, 10, 2.2, '#4f9c74')
+      bar(4, 25, 5, 2.2, '#cfe9d8')
     } else if (action === 'net') {
-      parts.push(['circle', { cx: 15, cy: 14, r: 8.5, fill: 'none', stroke: '#9fd2f2', strokeWidth: 1.6 }])
-      parts.push(['ellipse', { cx: 15, cy: 14, rx: 3.6, ry: 8.5, fill: 'none', stroke: '#9fd2f2', strokeWidth: 1.3 }])
-      bar(6.5, 13.2, 17, 1.5, '#9fd2f2')
-      bar(29, 9, 15, 2.4, '#cfe6f5')
-      bar(29, 14, 10, 2.4, '#7fb3d6')
+      parts.push(['circle', { cx: 13, cy: 14, r: 8.5, fill: 'none', stroke: '#9fd2f2', strokeWidth: 1.6 }])
+      parts.push(['ellipse', { cx: 13, cy: 14, rx: 3.6, ry: 8.5, fill: 'none', stroke: '#9fd2f2', strokeWidth: 1.3 }])
+      bar(4.5, 13.2, 17, 1.5, '#9fd2f2')
     } else if (action === 'work') {
-      bar(6, 8, 37.6, 4, '#31434d')
-      bar(6, 8, 24, 4, '#6fd0a0')
-      bar(6, 16, 37.6, 2, '#31434d')
-      bar(6, 21, 22, 2, '#31434d')
+      bar(4, 8, 21, 4, '#31434d')
+      bar(4, 8, 13, 4, '#6fd0a0')
+      bar(4, 16, 21, 2.2, '#31434d')
+      bar(4, 22, 13, 2.2, '#31434d')
     } else if (action === 'wait') {
-      bar(22.4, 5, 4.8, 12, '#ffffff')
-      bar(22.4, 19.5, 4.8, 4, '#ffffff')
+      bar(10.5, 6, 5, 14, '#ffffff')
+      bar(10.5, 23, 5, 4.5, '#ffffff')
     } else if (action === 'cheer') {
-      parts.push(['path', { d: 'M13 15l7 7 16-16', fill: 'none', stroke: '#ffffff', strokeWidth: 4, strokeLinecap: 'round', strokeLinejoin: 'round' }])
+      parts.push(['path', { d: 'M5 15l6 6 13-13', fill: 'none', stroke: '#ffffff', strokeWidth: 4, strokeLinecap: 'round', strokeLinejoin: 'round' }])
     } else if (action === 'fail') {
-      parts.push(['path', { d: 'M14 6l22 16M36 6L14 22', fill: 'none', stroke: '#ffffff', strokeWidth: 4, strokeLinecap: 'round' }])
+      parts.push(['path', { d: 'M6 7l16 16M22 7L6 23', fill: 'none', stroke: '#ffffff', strokeWidth: 4, strokeLinecap: 'round' }])
     }
-    return parts.map(([tag, props], index) => h(tag, { key: index, ...props }))
+    if (action !== 'idle' && label) {
+      parts.push(['text', { x: 31, y: 24.5, fontSize: 9.5, fontWeight: 600, fill: dark ? '#1c2a33' : '#e8f1f5' }, label])
+    }
+    return parts.map(([tag, props, children], index) => h(tag, { key: index, ...props }, children))
   }
 
-  /** 显示器屏幕内容：显示该工位角色正在做的工作，空位时熄屏。 */
-  function DeskScreen({ seat, item, scale }) {
+  function DeskScreen({ seat, item, scale, t }) {
     const rect = deskScreenRect(seat, PROJECTION)
     const action = screenActionOf(item)
+    const label = action === 'idle' ? '' : t(action)
     return h('div', {
       className: 'wp-screen', 'data-action': action, 'aria-hidden': 'true',
       style: {
@@ -329,7 +331,7 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
         width: rect.width * scale, height: rect.height * scale,
         zIndex: depthZIndex(deskDepth(seat, PROJECTION) + 0.05),
       },
-    }, h('svg', { viewBox: '0 0 49.6 28', preserveAspectRatio: 'none', focusable: 'false' }, screenShapes(action)))
+    }, h('svg', { viewBox: '0 0 76 41', preserveAspectRatio: 'none', focusable: 'false' }, screenShapes(action, label)))
   }
 
   function ActorNode(props) {
@@ -370,8 +372,10 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
     const poseAnimationName = pose === 'cheer' ? 'wp-cheer' : pose === 'fail' ? 'wp-fail' : 'none'
     const nameplate = labelPosition?.kind
     const nameplateContent = () => [
-      h('span', { key: 'dot', className: 'wp-actor-state', style: nameplate ? undefined : { background: statusColor } }),
-      h('span', { key: 'name', className: 'wp-actor-label-text' }, name),
+      h('span', { key: 'row', className: 'wp-actor-nameplate-row' },
+        h('span', { key: 'dot', className: 'wp-actor-state', style: nameplate ? undefined : { background: statusColor } }),
+        h('span', { key: 'name', className: 'wp-actor-label-text' }, name)),
+      labelPosition?.twoLine ? h('span', { key: 'action', className: 'wp-actor-nameplate-action' }, t(actionKey)) : null,
     ]
 
     React.useEffect(() => {
@@ -557,6 +561,7 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
     if (nameplate) children.push(h('span', {
       key: 'nameplate', className: 'wp-actor-nameplate', 'aria-hidden': 'true',
       'data-waiting': activity.waiting ? 'true' : undefined,
+      'data-two-line': labelPosition.twoLine ? 'true' : undefined,
       style: { left: labelPosition.left, top: labelPosition.top, width: labelPosition.width, height: labelPosition.height },
     }, ...nameplateContent()))
     return h('div', { className: 'wp-world-item', 'data-object': object.key }, children)
@@ -1475,7 +1480,7 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
           })
           : h(DeskNode, { seat: object.seat, occupied: Boolean(owner), zIndex: object.zIndex })
         return h(React.Fragment, { key: object.key }, desk,
-          h(DeskScreen, { seat: object.seat, item: owner ? items.get(owner) : null, scale }))
+          h(DeskScreen, { seat: object.seat, item: owner ? items.get(owner) : null, scale, t }))
       }
       return h(ActorNode, {
         key: object.key, object, scale, t, select: selectAgent,

@@ -25,6 +25,9 @@ export const OFFICE_CSS = `
 .wp-stage-host[data-room="front"] .wp-stage-frame{border-radius:10px;box-shadow:none;background:#292c2b}
 .wp-actor-nameplate{position:absolute;z-index:92;display:flex;align-items:center;box-sizing:border-box;gap:4px;padding:1px 5px;border:1px solid #81745f;border-radius:4px;background:#303835;color:#f8e8ce;font-size:11px;font-weight:600;line-height:13px;white-space:nowrap;pointer-events:none;box-shadow:0 1px 3px #181c1b80}
 .wp-actor-nameplate[data-waiting="true"]{border-color:#d69a60}
+.wp-actor-nameplate-row{display:inline-flex;align-items:center;gap:4px;max-width:100%}
+.wp-actor-nameplate[data-two-line="true"]{flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;padding:2px 6px;line-height:12px}
+.wp-actor-nameplate-action{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:10px;font-weight:500;color:#c9d6cf}
 .wp-actor-nameplate .wp-actor-state{background:#a9c9b5}
 .wp-actor-nameplate[data-waiting="true"] .wp-actor-state{background:#efad69}
 .wp-world-item:has(.wp-actor-button:is(:focus-visible,:hover,[data-selected="true"]))>.wp-actor-nameplate{border-color:#fae3b9}

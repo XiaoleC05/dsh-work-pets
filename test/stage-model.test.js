@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { projectPoint } from '../src/shared/iso.js'
+import { ACTOR_HEIGHT, HEAD_TOP_Y } from '../scripts/art/actors.mjs'
 import {
   STAGE_SPRITE, STAGE_Z, actorAnchor, actorArtPath, actorDepth, actorStageBounds, buildStageObjects, chairPlacement, depthZIndex,
   deskDepth, deskScreenRect, compactTouchPads, fitStageScale, placeStageLabels, travelPlan,
@@ -59,8 +60,7 @@ test('the monitor screen stays above the seated head and the chair covers the bo
     const p = shipped.stage.projection
     const anchor = projectPoint(cell, p)
     const screen = deskScreenRect(seat, p)
-    // 精灵顶部留白约 17px，头顶从这里开始。
-    const headTop = anchor.y - STAGE_SPRITE.height + 17
+    const headTop = anchor.y - STAGE_SPRITE.height + (HEAD_TOP_Y / ACTOR_HEIGHT) * STAGE_SPRITE.height
     assert.ok(screen.top + screen.height <= headTop, id + ' screen bottom ' + (screen.top + screen.height) + ' vs head top ' + headTop)
     const chair = chairPlacement(seat, p)
     assert.equal(chair.left + chair.width / 2, anchor.x)
@@ -203,13 +203,14 @@ test('front office anchors names at occupied desks and waiting bays', () => {
   for (const width of [276, 336, 536, 559, 560, 936]) {
     const scale = fitStageScale(width, stageWidth)
     const labels = placeStageLabels(actors, 'h', scale, width, stageHeight * scale, projection)
-    const expected = width >= 560 ? ['root', 'a', 'b', 'c', 'd', 'f', 'g', 'h'] : ['b', 'f', 'h']
+    const expected = ['root', 'a', 'b', 'c', 'd', 'f', 'g', 'h']
     assert.deepEqual([...labels.keys()].sort(), expected.sort(), width)
     for (const [id, label] of labels) {
       const owner = actors.find(actor => actor.agentId === id)
       if (owner.seat) near(label.left + label.width / 2, owner.anchor.x * scale)
       else assert.ok(Math.abs(label.left + label.width / 2 - owner.anchor.x * scale) < label.width / 2, id)
       assert.equal(label.kind, owner.seat ? 'desk' : 'standby')
+      assert.equal(label.twoLine, width >= 420, id + ' at ' + width)
       if (owner.seat) near(label.top + label.height / 2, (owner.anchor.y - 17) * scale)
       else assert.ok(label.top > owner.anchor.y * scale, id)
       assert.ok(label.top + label.height < stageHeight * scale)

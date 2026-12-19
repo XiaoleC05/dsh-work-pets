@@ -390,8 +390,9 @@ export function summarizeSmoke(observed = {}) {
   eq('office uses one column at 360 and 768 CSS pixels', layout.stacked, true)
   eq('office and duty console align side by side at 1280 CSS pixels', layout.sideBySide, true)
   eq('facility and standby signs are readable in the wide room', layout.zoneSigns, 'tea,fitness,rest,standby')
-  eq('wide desk plates grow from one waiting desk to all six occupied desks', layout.deskNameplates, '1,6,6')
+  eq('every occupied desk shows its nameplate at every width', layout.deskNameplates, '6,6,6')
   eq('painted nameplates cover their own click targets', layout.nameplatesAligned, true)
+  eq('wide nameplates show the current work on a second line', layout.twoLine, 9)
   eq('wide roster stays compact with the activity heading visible', layout.activityInView, true)
   eq('narrow pane shows recent activity before the roster', layout.compactActivity, true)
   eq('narrow pane identifies all four areas', layout.compactZones, true)
@@ -947,8 +948,9 @@ function installPageHarness() {
     const themeContrast = colors[0][0] !== colors[1][0] && colors[0][1] !== colors[1][1]
       && colors.every(([bg, text]) => bg !== text && bg !== 'rgba(0, 0, 0, 0)')
     const nameplates = qsa('.wp-actor-nameplate')
+    const twoLine = qsa('.wp-actor-nameplate[data-two-line="true"]').length
     const standbyPlates = actorButtons().filter(button => button.dataset.wpPlacement === 'standby')
-      .map(button => txt(q('.wp-actor-nameplate', button.closest('.wp-world-item')))).sort().join(',')
+      .map(button => txt(q('.wp-actor-nameplate .wp-actor-label-text', button.closest('.wp-world-item')))).sort().join(',')
     const nameplatesAligned = nameplates.length === 9 && nameplates.every(plate => {
       const hit = q('.wp-actor-label[data-nameplate-hit]', plate.parentElement)
       if (!hit) return false
@@ -976,7 +978,7 @@ function installPageHarness() {
       stacked: configurations.slice(0, 2).every(layout => layout.stacked),
       sideBySide: configurations[2].sideBySide, zoneSigns, fullscreen,
       noOverflow: widthsOkay.every(Boolean), themeContrast, widths,
-      deskNameplates: deskNameplates.join(','), nameplatesAligned, activityInView, rosterEndReachable,
+      deskNameplates: deskNameplates.join(','), nameplatesAligned, twoLine, activityInView, rosterEndReachable,
       compactActivity, compactZones, queueShown, standbyPlates, roomSizes, tooltipFollows, tooltipWithdraws,
     }
   }

@@ -12,7 +12,10 @@ const BLACK = '#141414'
 const SCARF = '#e60012'
 const SCARF_DARK = '#b3000e'
 const RIM = { stroke: '#fff4e2', 'stroke-width': 1.5, opacity: 0.5 }
-const FIGURE_SCALE = 0.85
+const FIGURE_SCALE = 0.75
+export const FIGURE_PIVOT_Y = 108
+/** 头顶在画布中的 y 坐标；舞台模型用它核对显示器屏幕不会压到头。 */
+export const HEAD_TOP_Y = FIGURE_PIVOT_Y - (FIGURE_PIVOT_Y - 1) * FIGURE_SCALE
 
 const poses = {
   think: { head: -6, left: [10, 70], right: [76, 70] },
@@ -66,7 +69,7 @@ export function drawActor(species, tone, action) {
     group(
       oval(44, 105.4, 39, 4.3, ink('floor-shadow'))
       + group(figure, {
-        transform: 'translate(43 108) scale(' + FIGURE_SCALE + ') translate(-43 -108)',
+        transform: 'translate(43 ' + FIGURE_PIVOT_Y + ') scale(' + FIGURE_SCALE + ') translate(-43 ' + (-FIGURE_PIVOT_Y) + ')',
       }),
       { id: species + '-' + action },
     ),

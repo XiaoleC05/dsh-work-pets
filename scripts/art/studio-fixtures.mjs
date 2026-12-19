@@ -191,30 +191,15 @@ function deskLamp(x, y, i) {
     + warm(17, -21, 32, 26, 0.86), x, y)
 }
 
-function screen(x, y, index) {
-  const sheen = ['#9fdbcf', '#bfcba3', '#a2c9e0'][index % 3]
-  const windows = [
-    stroke('M-18-22l3 2-3 2m5 0h7m-12 5h14', sheen, 1.4)
-      + box(1, -16, 4, 5, 0.5, '#aacfa6'),
-    box(-18, -24, 12, 13, 1, '#476d73')
-      + curve('M-17-13L-13-19L-10-15L-7-17V-12Z', '#a8caba')
-      + stroke('M-2-23h18m-18 4h15m-15 4h9', sheen, 1.1),
-    stroke('M-18-13L-12-18L-6-16L1-22L9-18L17-25', sheen, 1.4)
-      + dot(1, -22, 1.7, '#e1bc84') + dot(17, -25, 1.7, '#a9cfbf'),
-  ]
-  const corner = 2.8
-  return at(shadow(2, 10, 34, 11, 0.79)
-    + box(-13, 8, 26, 6.5, 2, ink('metal'))
-    + box(-5, -10, 10, 22, 1.5, ink('dark-metal'))
-    + box(-26, -34, 54, 34, corner, '#272d2d')
-    + box(-27, -35, 54, 34, corner, ink('metal'), { stroke: '#d6cead', 'stroke-width': 0.62 })
-    + box(-24.8, -32.4, 49.6, 28, 1.5, ink('screen'))
-    + curve('M-24-31.6H23.6V-26L-24-13Z', '#b6d0c1', { opacity: 0.11 })
-    + line(-19.8, -28.6, 19, -28.6, sheen, 0.65, { opacity: 0.36 })
-    + group(windows[index % windows.length], { opacity: 0.79 })
-    + line(-21, -7.8, 19.75, -7.8, '#748c84', 0.45, { opacity: 0.46 })
-    + dot(20.8, -2.2, 0.95, '#9fae94')
-    + line(-3, -1.8, 3, -1.8, '#676e65', 0.52),
+function screen(x, y) {
+  return at(shadow(2, 30, 34, 9, 0.79)
+    + box(-13, 24, 26, 6.5, 2, ink('metal'))
+    + box(-5, 6, 10, 20, 1.5, ink('dark-metal'))
+    + box(-41, -23, 82, 47, 2.8, '#272d2d')
+    + box(-42, -24, 82, 47, 2.8, ink('metal'), { stroke: '#d6cead', 'stroke-width': 0.62 })
+    + box(-38, -20, 76, 41, 1.5, ink('screen'))
+    + curve('M-38-19.2H37V-6L-38 10Z', '#b6d0c1', { opacity: 0.11 })
+    + dot(36, 21.5, 0.95, '#9fae94'),
   x, y)
 }
 
@@ -274,11 +259,11 @@ export function paintDesk(manifest, seat, index, geometry) {
     + shadow(x + w - 13, y + h - 4, 21, 5, 0.88)
     + at(steel + counter + details
       + box(w * DESK_MONITOR.centerX - 25, h - 16, 50, 14, 3.2, ink('felt'), { stroke: '#7f8978', 'stroke-width': 0.64 })
-      + deskLamp(17.8, h - 10, index)
-      + notebook(29, h - 10, index)
+      + deskLamp(6, h - 10, index)
+      + notebook(24, h - 10, index)
       + keyboard(w * DESK_MONITOR.centerX, h - 8.5)
-      + oval(w * DESK_MONITOR.centerX, 28, 45, 25, ink('screen-light'))
-      + screen(w * DESK_MONITOR.centerX, DESK_MONITOR.offsetY, index)
+      + oval(w * DESK_MONITOR.centerX, 30, 55, 26, ink('screen-light'))
+      + screen(w * DESK_MONITOR.centerX, DESK_MONITOR.offsetY)
       + crockery(21.9, h - 20, '#a88a6e', 0.81)
       + (seat.role === 'main' ? at(box(0, -6, 16, 7, 1.25, '#b89870')
         + box(1, -5, 14, 5, 1, '#4a645b')
