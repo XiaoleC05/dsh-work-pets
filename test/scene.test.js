@@ -202,8 +202,8 @@ test('shipped v3 navigation has 25 nodes, 24 edges and aligned entrance/desk anc
     id: 'standby',
     kind: 'standby',
     labelKey: 'zone_standby',
-    rect: { x: 4.32, y: 9.52, width: 6.72, depth: 2.22 },
-    labelAt: { x: 4.62, y: 9.67 },
+    rect: { x: 4.32, y: 9.95, width: 6.72, depth: 1.79 },
+    labelAt: { x: 4.62, y: 10.05 },
   })
 })
 

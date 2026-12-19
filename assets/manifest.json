@@ -37,7 +37,7 @@
     {"id": "tea", "kind": "tea", "labelKey": "zone_tea", "rect": {"x": 0.3, "y": 0.95, "width": 3.55, "depth": 2.8}, "labelAt": {"x": 0.52, "y": 1.18}},
     {"id": "fitness", "kind": "fitness", "labelKey": "zone_fitness", "rect": {"x": 0.3, "y": 4.05, "width": 3.55, "depth": 2.8}, "labelAt": {"x": 0.52, "y": 4.28}},
     {"id": "rest", "kind": "rest", "labelKey": "zone_rest", "rect": {"x": 0.3, "y": 7.15, "width": 3.55, "depth": 2.8}, "labelAt": {"x": 0.52, "y": 7.38}},
-    {"id": "standby", "kind": "standby", "labelKey": "zone_standby", "rect": {"x": 4.32, "y": 9.52, "width": 6.72, "depth": 2.22}, "labelAt": {"x": 4.62, "y": 9.67}}
+    {"id": "standby", "kind": "standby", "labelKey": "zone_standby", "rect": {"x": 4.32, "y": 9.95, "width": 6.72, "depth": 1.79}, "labelAt": {"x": 4.62, "y": 10.05}}
   ],
   "entrance": {"x":12.95,"y":11.15},
   "navigation": {
