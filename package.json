@@ -1,6 +1,6 @@
 {
   "name": "dsh-work-pets",
-  "version": "0.6.2",
+  "version": "0.7.0",
   "description": "DSH 动物办公室。六个工位和三个候场位显示真实智能体状态，支持展开查看场景和值班台。",
   "private": true,
   "type": "module",

@@ -26,16 +26,16 @@ test('optional backdrop, foreground and actor clips pass validation and are inli
     const manifest = structuredClone(shippedManifest)
     for (const actor of Object.values(manifest.actors)) actor.art = null
     manifest.stage.art = { backdrop: 'stage/backdrop.svg', foreground: 'stage/foreground.svg' }
-    manifest.actors.capybara.art = {
+    manifest.actors.marvis.art = {
       clips: {
-        think: 'actors/capybara/think.svg',
-        wait: 'actors/capybara/wait.svg',
+        think: 'actors/marvis/think.svg',
+        wait: 'actors/marvis/wait.svg',
       },
     }
     mkdirSync(join(tmp, 'assets', 'stage'), { recursive: true })
-    mkdirSync(join(tmp, 'assets', 'actors', 'capybara'), { recursive: true })
+    mkdirSync(join(tmp, 'assets', 'actors', 'marvis'), { recursive: true })
     writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n')
-    for (const file of ['stage/backdrop.svg', 'stage/foreground.svg', 'actors/capybara/think.svg', 'actors/capybara/wait.svg']) {
+    for (const file of ['stage/backdrop.svg', 'stage/foreground.svg', 'actors/marvis/think.svg', 'actors/marvis/wait.svg']) {
       writeFileSync(join(tmp, 'assets', ...file.split('/')), SVG)
     }
 
@@ -47,7 +47,7 @@ test('optional backdrop, foreground and actor clips pass validation and are inli
     assert.equal(built.status, 0, built.stderr)
     assert.match(built.stdout, /4 art refs/)
     const bundle = readFileSync(join(tmp, 'client.js'), 'utf8')
-    for (const ref of ['stage/backdrop.svg', 'stage/foreground.svg', 'actors/capybara/think.svg', 'actors/capybara/wait.svg']) {
+    for (const ref of ['stage/backdrop.svg', 'stage/foreground.svg', 'actors/marvis/think.svg', 'actors/marvis/wait.svg']) {
       assert.ok(bundle.includes(JSON.stringify(ref) + ':"data:image/svg+xml;base64,'), ref)
     }
     assert.ok(bundle.includes('"backdrop": "stage/backdrop.svg"'))
@@ -65,7 +65,7 @@ test('optional backdrop, foreground and actor clips pass validation and are inli
     unlinkSync(join(tmp, 'assets', 'stage', 'unused.svg'))
 
     const badManifest = structuredClone(manifest)
-    badManifest.actors.capybara.art.clips = { dance: 'actors/capybara/think.svg' }
+    badManifest.actors.marvis.art.clips = { dance: 'actors/marvis/think.svg' }
     writeFileSync(manifestPath, JSON.stringify(badManifest, null, 2))
     const rejected = run(tmp, 'build-client.mjs')
     assert.notEqual(rejected.status, 0)
@@ -77,7 +77,7 @@ test('optional backdrop, foreground and actor clips pass validation and are inli
 
 test('the bundle ships two room layers, six painted desks and nine poses per species', () => {
   const entries = collectArtEntries(shippedManifest)
-  assert.equal(entries.length, 63)
+  assert.equal(entries.length, 18)
   assert.equal(new Set(entries.map(entry => entry.path)).size, entries.length)
   assert.deepEqual(entries.map(entry => entry.role).slice(0, 8), ['backdrop', 'foreground', ...Array(6).fill('desk')])
   for (const [species, actor] of Object.entries(shippedManifest.actors)) {

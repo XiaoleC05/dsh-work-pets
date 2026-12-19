@@ -35,17 +35,19 @@ export function drawPreview(manifest, art) {
     layers.push({ depth: deskDepth(seat, projection), image: artwork(art.get(scene.desks[seat.id]), 'desk-' + i + '-') })
     paintActor(seat.species, actions[i], 'seated-' + i + '-', actorAnchor(seat, projection), actorDepth(seat, projection))
   })
+  const onlySpecies = Object.keys(manifest.actors)[0]
   manifest.navigation.nodes.filter(node => node.kind === 'standby').forEach((node, i) => {
     const point = projectPoint(node, manifest.stage.projection)
-    paintActor(['frog', 'owl', 'duck'][i], ['think', 'read', 'work'][i], 'waiting-' + i + '-', point, point.depth + 0.02)
+    paintActor(onlySpecies, ['think', 'read', 'work'][i], 'waiting-' + i + '-', point, point.depth + 0.02)
   })
   const stage = artwork(art.get(scene.backdrop), 'room-')
     + layers.sort((a, b) => a.depth - b.depth).map(layer => layer.image).join('')
     + artwork(art.get(scene.foreground), 'foreground-')
   const cast = ['think', 'read', 'terminal', 'net', 'wait', 'cheer']
   const detailStart = 425
-  const details = Object.keys(manifest.actors).map((species, i) => {
-    const path = manifest.actors[species].art.clips[cast[i]]
+  const details = cast.map((action, i) => {
+    const species = onlySpecies
+    const path = manifest.actors[species].art.clips[action]
     const x = detailStart + (i % 2) * 88
     const y = 32 + Math.floor(i / 2) * 79
     return box(x, y, 81, 75, 8, '#414641', { stroke: '#756c5c', 'stroke-width': 0.75 })

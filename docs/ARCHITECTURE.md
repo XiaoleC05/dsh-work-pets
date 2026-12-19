@@ -1,4 +1,4 @@
-# 架构说明（0.6.2）
+# 架构说明（0.7.0）
 
 本文描述模块边界、数据流、调度、运动状态机和测试。美术源文件和图层约定见 [美术契约](ART-CONTRACT.md)。
 
@@ -21,7 +21,7 @@ DSH 会话/状态源 ──► office-store.js ──► office 快照 {busy, pl
 
 - **宿主端**只有投影模块 `src/host/office-projection.js`，无 UI、无网络。
 - **客户端**由 `src/client/client-runtime.js` 作为唯一入口，打包器自动收集可达的具名导入模块，生成单文件 `client.js`。
-- **界面美术**由清单提供房间底图、桌子、共享椅子、透明前景和角色姿态。0.6.0 使用正视投影和新的走廊图，宿主会话投影仍为 v3。
+- **界面美术**由清单提供房间底图、桌子、共享椅子、透明前景和角色姿态；显示器屏幕内容由运行时按角色动作绘制。0.7.0 改为单一物种 `marvis`，角色坐在桌子前面，椅子在角色前面。
 
 ## 2. 目录与模块
 
@@ -49,7 +49,7 @@ DSH 会话/状态源 ──► office-store.js ──► office 快照 {busy, pl
 - 每个模块生成独立 factory 作用域（`__wp_define` / `__wp_require`），缺失导出与重复导出在构建期以 `文件:行` 报错。
 - React 只由外层 `require('react')` 注入一次，模块内不可导入 React。
 - LF 与 CRLF 检出生成逐字节一致的客户端。构建日志列出当前模块顺序。
-- 构建前 `check-assets.mjs` 校验 manifest v3、63 个正式美术引用和 3 MiB 素材预算。
+- 构建前 `check-assets.mjs` 校验 manifest v3、18 个正式美术引用和 3 MiB 素材预算。
 
 ## 3. 投影 v3 与隐私边界
 
@@ -80,8 +80,8 @@ DSH 会话/状态源 ──► office-store.js ──► office 快照 {busy, pl
    - `standbySlots` 默认由 manifest 的 `navigation.nodes.filter(kind === 'standby')` 顺序派生。
 3. `planPersonas(manifest, activeIds, previous, rootId)`：
    - 返回新 `Map<agentId, species>`，保留历史分配；不修改 `previous`。
-   - 根用主工位物种（当前 `capybara`）；根切换时调用方传空 Map。
-   - 子池为 `actors` 键去掉根物种，按当前活跃使用次数最少、平手按池顺序；已分配子智能体不换。
+   - 根用主工位物种（当前 `marvis`）；根切换时调用方传空 Map。
+   - 子池为 `actors` 键去掉根物种；池为空时全部使用根物种；已分配子智能体不换。
 
 `office-store` 将结果写入快照：`seats`（兼容旧字段）、`placements`、`personas`、`overflow`（兼容旧字段）；signature 包含它们，只有派生值变化时才通知订阅者。根切换会重置 placements/personas 基础。
 

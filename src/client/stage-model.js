@@ -3,8 +3,10 @@ import { projectPoint } from '../shared/iso.js'
 /** 名字避让范围包含动作边缘和回退图形。 */
 export const ACTOR_FOOTPRINT = Object.freeze({ width: 88, height: 112 })
 export const STAGE_SPRITE = Object.freeze({ width: 80, height: 102 })
-/** 共享椅子图层：画在画布左上角，按座位锚点定位。rise 为盒顶高出脚底的像素，behind 为落后角色的深度。 */
-export const STAGE_CHAIR = Object.freeze({ width: 100, height: 72, rise: 64, behind: 0.2, originX: 48.2, originY: 44 })
+/** 共享椅子图层：背面视角，画在画布左上角，按座位锚点定位在角色前面。rise 为盒顶高出座位锚点的像素，ahead 为领先角色的深度。 */
+export const STAGE_CHAIR = Object.freeze({ width: 84, height: 57, rise: 34, ahead: 0.3 })
+/** 桌面显示器：位于桌子后缘中线，屏幕朝向观众。屏幕矩形相对显示器原点。 */
+export const DESK_MONITOR = Object.freeze({ centerX: 0.5, offsetY: 14.5, screenX: -24.8, screenY: -32.4, screenWidth: 49.6, screenHeight: 28 })
 const ACTOR_TARGET = { width: 76, height: 89, minimum: 24 }
 const LABEL_HEIGHT = 22
 const LABEL_GAP = 6
@@ -36,16 +38,30 @@ export function actorAnchor(seat, projection) {
   return projectPoint({ x: seat.cell.x, y: seat.cell.y, z: 0 }, projection)
 }
 
-/** 椅子盒子与深度：水平中心对齐角色脚底锚点，深度略小于同座角色。 */
+/** 椅子盒子与深度：水平中心对齐座位锚点，深度略大于同座角色（椅子在角色前面）。 */
 export function chairPlacement(seat, projection) {
   const anchor = actorAnchor(seat, projection)
-  const depth = anchor.depth - STAGE_CHAIR.behind
+  const depth = anchor.depth + STAGE_CHAIR.ahead
   return {
     left: anchor.x - STAGE_CHAIR.width / 2,
     top: anchor.y - STAGE_CHAIR.rise,
     width: STAGE_CHAIR.width,
     height: STAGE_CHAIR.height,
     depth,
+  }
+}
+
+/** 显示器屏幕在舞台坐标中的矩形，运行时在这里叠加当前工作内容。 */
+export function deskScreenRect(seat, projection) {
+  const p = projection ?? LEGACY_PROJECTION
+  const deskX = p.originX + seat.desk.x * p.tileWidth
+  const deskW = seat.desk.width * p.tileWidth
+  const top = p.originY + seat.desk.y * p.tileHeight - seat.desk.height * p.elevation
+  return {
+    left: deskX + deskW * DESK_MONITOR.centerX + DESK_MONITOR.screenX,
+    top: top + DESK_MONITOR.offsetY + DESK_MONITOR.screenY,
+    width: DESK_MONITOR.screenWidth,
+    height: DESK_MONITOR.screenHeight,
   }
 }
 
@@ -65,9 +81,12 @@ function frontNameplate(actor, scale, projection) {
   const width = Math.max(MIN_PLATE_WIDTH, Math.round((desk ? 98 : 84) * scale))
   const height = scale < 0.55 ? 16 : 18
   if (desk) {
-    const lip = projectPoint({ x: desk.x + desk.width / 2, y: desk.y + desk.depth, z: desk.height }, projection)
-    const top = Math.min(lip.y * scale + 3 * scale, (actor.anchor.y + 27) * scale - height)
-    return { left: lip.x * scale - width / 2, top, width, height, kind: 'desk' }
+    // 名牌贴在椅子背面中央；高度固定，所以按椅背中线上下居中。
+    return {
+      left: actor.anchor.x * scale - width / 2,
+      top: (actor.anchor.y - STAGE_CHAIR.rise / 2) * scale - height / 2,
+      width, height, kind: 'desk',
+    }
   }
   return {
     left: actor.anchor.x * scale - width / 2,

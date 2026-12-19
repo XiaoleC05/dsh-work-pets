@@ -79,6 +79,8 @@ export const OFFICE_CSS = `
 .wp-world-item{position:absolute;inset:0;pointer-events:none}
 .wp-desk-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block}
 .wp-chair{position:absolute;overflow:hidden;pointer-events:none;user-select:none}
+.wp-screen{position:absolute;overflow:hidden;pointer-events:none;user-select:none}
+.wp-screen svg{display:block;width:100%;height:100%}
 .wp-chair-art{position:absolute;display:block;max-width:none;pointer-events:none;user-select:none}
 .wp-zone-chip{position:absolute;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:999px;background:rgba(255,251,246,.86);border:1px solid rgba(120,90,62,.13);box-shadow:0 2px 8px rgba(72,49,31,.08);color:#6d5846;font-size:11px;font-weight:600;line-height:16px;letter-spacing:.02em;white-space:nowrap;pointer-events:none;transform:translateY(-50%)}
 .wp-zone-dot{width:6px;height:6px;border-radius:50%;display:inline-block}
@@ -169,5 +171,5 @@ export const OFFICE_CSS = `
 .wp-office-console-head{display:flex;flex-direction:column;gap:6px;min-width:0}
 .wp-office-console-head .wp-duty-bar{min-width:0}
 .wp-office-visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-@media(forced-colors:active){.wp-stage-frame,.wp-stage-frame *,.wp-clay,.wp-clay *,.wp-actor-art,.wp-desk-art,.wp-chair-art,.wp-zone-chip,.wp-stage-foreground{forced-color-adjust:none}}
+@media(forced-colors:active){.wp-stage-frame,.wp-stage-frame *,.wp-clay,.wp-clay *,.wp-actor-art,.wp-desk-art,.wp-chair-art,.wp-screen,.wp-zone-chip,.wp-stage-foreground{forced-color-adjust:none}}
 `

@@ -1,4 +1,3 @@
-import { STAGE_CHAIR } from '../../src/client/stage-model.js'
 import { box, curve, dot, group, ink, oval, px, stroke, svg, tag } from './svg.mjs'
 import {
   at, commonDefinitions, fade, floorGrain, line, makeStudioGeometry, palette, plant, radial,
@@ -173,7 +172,7 @@ export function drawStage(manifest) {
     { id: 'desk-light-' + seat.id })
   }).join('')
   // 共享椅子画在画布左上角，运行时按座位裁出盒子。
-  const chair = svg(width, height, commonDefinitions(), deskChair(STAGE_CHAIR.originX, STAGE_CHAIR.originY, 0))
+  const chair = svg(width, height, commonDefinitions(), deskChair())
   const frame = box(0, 0, width, height, 0, ink('canvas'))
     + box(0, 0, width, height, 0, ink('ambient'))
     + box(24, 22, width - 48, height - 44, 8, '#232727', { 'fill-opacity': 0.37, stroke: '#897b65', 'stroke-width': 0.85, 'stroke-opacity': 0.63 })

@@ -351,6 +351,8 @@ export function summarizeSmoke(observed = {}) {
   eq('initial stage has 9 actors (root + 5 seated + 3 standby)', initial.actors, 9)
   eq('initial stage has 6 desks', initial.desks, 6)
   eq('initial stage has 6 chairs', initial.chairs, 6)
+  eq('initial stage has 6 desk screens', initial.screens, 6)
+  eq('occupied desks light their screens with the current work', initial.screensLit, 6)
   eq('initial DutyBar waiting count', initial.duty?.waiting, 2)
   eq('initial DutyBar working count', initial.duty?.working, 8)
   eq('initial DutyBar recent count', initial.duty?.recent, 0)
@@ -365,7 +367,7 @@ export function summarizeSmoke(observed = {}) {
   check('shortcut command registered with host shortcuts service', initial.shortcutCommandId === 'workPets.focusRoster', `id=${JSON.stringify(initial.shortcutCommandId)}`)
   check('workspace data reached the session controls', initial.startButton === true && initial.workspaceTitleVisible === true, `startButton=${JSON.stringify(initial.startButton)} titleVisible=${JSON.stringify(initial.workspaceTitleVisible)}`)
   eq('motion preference starts as no-preference', initial.reducedAtStart, false)
-  eq('all 63 inlined production SVGs decode', art.decoded, 63)
+  eq('all 18 inlined production SVGs decode', art.decoded, 18)
   eq('plugin icon decodes at 36×36', art.icon, true)
   eq('plugin details preview decodes at 640×300', art.preview, true)
   eq('all nine actors use the painted sprites', art.actors, 9)
@@ -403,7 +405,7 @@ export function summarizeSmoke(observed = {}) {
   eq('viewport has no horizontal overflow at 360, 768 and 1280 CSS pixels', layout.noOverflow, true)
   eq('expand calls the host fullscreen controller once and hides itself in fullscreen or in a floating pane', layout.fullscreen, true)
   eq('light and dark duty columns inherit contrasting theme tokens', layout.themeContrast, true)
-  eq('desk covers the seated actor and remains behind a closer actor', art.depthOrder, true)
+  eq('desk stays behind the seated actor and the chair stays in front', art.depthOrder, true)
   eq('animated poses pause when the office tab is hidden', art.paused, true)
   eq('animated poses resume when the office tab opens', art.resumed, true)
 
@@ -833,6 +835,8 @@ function installPageHarness() {
       actors: actorButtons().length,
       desks: stageDesks().length,
       chairs: stageChairs().length,
+      screens: qsa('.wp-screen').length,
+      screensLit: qsa('.wp-screen').filter(element => element.getAttribute('data-action') !== 'idle').length,
       duty,
       rosterRows: rosterRows().length,
       rosterIds: rosterIds(),
@@ -1019,8 +1023,8 @@ function installPageHarness() {
         && box.right <= canvasRect.right + 1 && box.bottom <= canvasRect.bottom + 1
     })
     const mainChair = q('.wp-chair[data-wp-chair="main"]')
-    const depthOrder = Boolean(mainChair) && z(mainChair) < z(findActor('主智能体'))
-      && z(findActor('主智能体')) < z(mainDesk) && z(mainDesk) < z(findActor('foxtrot'))
+    const depthOrder = Boolean(mainChair) && z(mainDesk) < z(findActor('主智能体'))
+      && z(findActor('主智能体')) < z(mainChair) && z(findActor('主智能体')) < z(findActor('foxtrot'))
       && stageDesks().every(desk => z(desk) < z(q('.wp-stage-foreground')))
     const widths = []
     const pointerBlocked = []

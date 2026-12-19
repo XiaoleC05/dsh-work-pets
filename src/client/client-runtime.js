@@ -4,7 +4,7 @@ import { childAddress } from './agent-tree.js'
 import { createOfficeStore, mergeCompletionNotices, pruneCompletionNotices, shouldOfferSessionJump, shouldShowCompletionNotice } from './office-store.js'
 import { createTooltip } from './tooltip.js'
 import { groundDepthFromY, polygonPoints, projectPoint, projectRect } from '../shared/iso.js'
-import { STAGE_SPRITE, actorArtPath, actorStageBounds, buildStageObjects, compactTouchPads, depthZIndex, fitStageScale, placeStageLabels } from './stage-model.js'
+import { STAGE_SPRITE, actorArtPath, actorStageBounds, buildStageObjects, compactTouchPads, depthZIndex, deskDepth, deskScreenRect, fitStageScale, placeStageLabels } from './stage-model.js'
 import { compileNavigation, planTravel, routeKeyframes, routePointAt } from './navigation.js'
 import { createDetailComponents } from './detail-card.js'
 import { formatDuration } from './constants.js'
@@ -41,6 +41,9 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
   const STANDBY_IDS = Array.from(NAV_GRAPH.nodes.values())
     .filter(node => node.kind === 'standby')
     .map(node => node.id)
+  // 头朝左的背身像按座位和候场位交替镜像，六个座位左右都有。
+  const FLIP_BY_SEAT = new Map(SEATS.map((seat, index) => [seat.id, index % 2 === 1]))
+  const FLIP_BY_SLOT = new Map(STANDBY_IDS.map((id, index) => [id, index % 2 === 1]))
   const MOVE_EASING = 'cubic-bezier(0.2, 0.72, 0.18, 1)'
   const POSE_MS = 560
   const DETAIL_ID = 'wp-office-detail'
@@ -264,8 +267,73 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
     bubble ? h('span', { className: 'wp-clay-bubble' }, bubble) : null)
   }
 
+  const SCREEN_BG = {
+    idle: '#0e1519', think: '#16222b', read: '#e9edf0', write: '#e9edf0', terminal: '#0f1a17',
+    net: '#15304a', work: '#1b2a33', wait: '#e98a36', cheer: '#3d9d6d', fail: '#d6534a',
+  }
+
+  function screenActionOf(item) {
+    if (!item) return 'idle'
+    if (item.phase === 'cheer' || item.phase === 'fail') return item.phase
+    const activity = item.activity || {}
+    if (activity.waiting) return 'wait'
+    return activity.action && activity.action !== 'idle' ? activity.action : 'idle'
+  }
+
+  function screenShapes(action) {
+    const parts = [['rect', { x: 0, y: 0, width: 49.6, height: 28, fill: SCREEN_BG[action] ?? SCREEN_BG.idle }]]
+    const bar = (x, y, width, height, fill) => parts.push(['rect', { x, y, width, height, fill }])
+    if (action === 'think') {
+      bar(0, 0, 49.6, 3.4, '#24343f')
+      ;[16, 24.8, 33.6].forEach((x, index) => parts.push(['circle', { cx: x, cy: 16, r: 3, fill: '#cfe3ee', opacity: 0.45 + index * 0.25 }]))
+    } else if (action === 'read' || action === 'write') {
+      bar(6, 3, 37.6, 22, '#ffffff')
+      ;[7, 11.5, 16].forEach(y => bar(9, y, 31, 1.8, '#8fa3ad'))
+      if (action === 'read') bar(9, 20.5, 20, 1.8, '#8fa3ad')
+      else bar(9, 20.5, 2.2, 2.6, '#e60012')
+    } else if (action === 'terminal') {
+      bar(4, 6, 22, 2, '#7fd6a0')
+      bar(4, 11, 30, 2, '#4f9c74')
+      bar(4, 16, 16, 2, '#4f9c74')
+      bar(4, 21, 6, 2, '#cfe9d8')
+    } else if (action === 'net') {
+      parts.push(['circle', { cx: 15, cy: 14, r: 8.5, fill: 'none', stroke: '#9fd2f2', strokeWidth: 1.6 }])
+      parts.push(['ellipse', { cx: 15, cy: 14, rx: 3.6, ry: 8.5, fill: 'none', stroke: '#9fd2f2', strokeWidth: 1.3 }])
+      bar(6.5, 13.2, 17, 1.5, '#9fd2f2')
+      bar(29, 9, 15, 2.4, '#cfe6f5')
+      bar(29, 14, 10, 2.4, '#7fb3d6')
+    } else if (action === 'work') {
+      bar(6, 8, 37.6, 4, '#31434d')
+      bar(6, 8, 24, 4, '#6fd0a0')
+      bar(6, 16, 37.6, 2, '#31434d')
+      bar(6, 21, 22, 2, '#31434d')
+    } else if (action === 'wait') {
+      bar(22.4, 5, 4.8, 12, '#ffffff')
+      bar(22.4, 19.5, 4.8, 4, '#ffffff')
+    } else if (action === 'cheer') {
+      parts.push(['path', { d: 'M13 15l7 7 16-16', fill: 'none', stroke: '#ffffff', strokeWidth: 4, strokeLinecap: 'round', strokeLinejoin: 'round' }])
+    } else if (action === 'fail') {
+      parts.push(['path', { d: 'M14 6l22 16M36 6L14 22', fill: 'none', stroke: '#ffffff', strokeWidth: 4, strokeLinecap: 'round' }])
+    }
+    return parts.map(([tag, props], index) => h(tag, { key: index, ...props }))
+  }
+
+  /** 显示器屏幕内容：显示该工位角色正在做的工作，空位时熄屏。 */
+  function DeskScreen({ seat, item, scale }) {
+    const rect = deskScreenRect(seat, PROJECTION)
+    const action = screenActionOf(item)
+    return h('div', {
+      className: 'wp-screen', 'data-action': action, 'aria-hidden': 'true',
+      style: {
+        left: rect.left * scale, top: rect.top * scale,
+        width: rect.width * scale, height: rect.height * scale,
+        zIndex: depthZIndex(deskDepth(seat, PROJECTION) + 0.05),
+      },
+    }, h('svg', { viewBox: '0 0 49.6 28', preserveAspectRatio: 'none', focusable: 'false' }, screenShapes(action)))
+  }
+
   function ActorNode(props) {
-    const { object, scale, t, select, selected, labelPosition, onMotionDone, visible, motion, rovingId, actorIndex, onActorFocus } = props
+    const { object, scale, t, select, selected, labelPosition, onMotionDone, visible, motion, rovingId, actorIndex, onActorFocus, flip } = props
     const { item, species } = object
     const phase = item.phase || 'present'
     const activity = item.activity || {}
@@ -459,7 +527,8 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
     }, ...(nameplate ? [] : nameplateContent())) : null,
     h('span', {
       className: 'wp-actor-visual',
-      style: { bottom: 0, transform: 'scale(' + scale + ')' },
+      'data-flip': flip ? 'true' : undefined,
+      style: { bottom: 0, transform: 'scale(' + (flip ? -scale : scale) + ', ' + scale + ')' },
     }, h('span', {
       className: 'wp-actor-travel',
       'data-pose': pose || undefined,
@@ -1095,7 +1164,7 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
           ? SEAT_BY_ID.get(placement.seatId)?.species : existing?.species
         records.set(id, {
           agent: item.agent, activity: item.activity, todos: item.todos ?? null,
-          species: persona ?? fallbackSpecies ?? Object.keys(ACTORS)[0] ?? 'capybara',
+          species: persona ?? fallbackSpecies ?? Object.keys(ACTORS)[0] ?? 'marvis',
           placement, fromPlacement: fromPlacement ?? null, phase,
           route: route ?? null, token: ++tokenSequence.current,
         })
@@ -1396,19 +1465,21 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
         }))
       }
       if (object.kind === 'desk') {
-        const art = img(object.art)
-        if (art) return h('img', {
-          key: object.key, className: 'wp-stage-art wp-desk-art', 'data-wp-desk': object.seat.id,
-          src: art, alt: '', draggable: false, width: SCENE_W, height: SCENE_H,
-          style: { zIndex: object.zIndex },
-        })
         const owner = placements.seats?.[object.seat.id] ?? null
-        return h(DeskNode, {
-          key: object.key, seat: object.seat, occupied: Boolean(owner), zIndex: object.zIndex,
-        })
+        const art = img(object.art)
+        const desk = art
+          ? h('img', {
+            className: 'wp-stage-art wp-desk-art', 'data-wp-desk': object.seat.id,
+            src: art, alt: '', draggable: false, width: SCENE_W, height: SCENE_H,
+            style: { zIndex: object.zIndex },
+          })
+          : h(DeskNode, { seat: object.seat, occupied: Boolean(owner), zIndex: object.zIndex })
+        return h(React.Fragment, { key: object.key }, desk,
+          h(DeskScreen, { seat: object.seat, item: owner ? items.get(owner) : null, scale }))
       }
       return h(ActorNode, {
         key: object.key, object, scale, t, select: selectAgent,
+        flip: object.seat ? FLIP_BY_SEAT.get(object.seat.id) === true : FLIP_BY_SLOT.get(object.slotId) === true,
         selected: selectedId === object.item.agent?.id, onMotionDone: completeMotion,
         labelPosition: labelPositions.get(object.agentId),
         touchPad: touchPads?.get(object.agentId),

@@ -364,7 +364,6 @@ export function validateManifest(manifest) {
   if (!Array.isArray(manifest.seats) || manifest.seats.length !== SCENE_SEAT_IDS.length) {
     errors.push(`seats: must contain exactly ${SCENE_SEAT_IDS.length} entries`)
   } else {
-    const speciesSet = new Set()
     manifest.seats.forEach((seat, index) => {
       const at = `seats[${index}]`
       if (!sceneIsRecord(seat)) {
@@ -374,8 +373,7 @@ export function validateManifest(manifest) {
       sceneKeys(seat, ['id', 'role', 'species', 'cell', 'desk'], at, errors)
       if (seat.id !== SCENE_SEAT_IDS[index]) errors.push(`${at}.id: expected ${SCENE_SEAT_IDS[index]}`)
       if (seat.role !== (seat.id === 'main' ? 'main' : 'sub')) errors.push(`${at}.role: must match seat id`)
-      if (!sceneIsText(seat.species) || speciesSet.has(seat.species)) errors.push(`${at}.species: missing or duplicate`)
-      else speciesSet.add(seat.species)
+      if (!sceneIsText(seat.species)) errors.push(`${at}.species: required`)
       scenePoint(seat.cell, world, `${at}.cell`, errors)
       if (!sceneIsRecord(seat.desk)) {
         errors.push(`${at}.desk: not an object`)

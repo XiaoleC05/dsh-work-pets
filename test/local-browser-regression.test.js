@@ -154,13 +154,13 @@ function validObserved() {
       roomSizes: [[360, 336], [768, 744], [923, 899], [924, 900], [960, 936], [1280, 940]],
     },
     art: {
-      decoded: 63, icon: true, preview: true, actors: 9, layersAligned: true, chairsAnchored: true, responsive: true,
+      decoded: 18, icon: true, preview: true, actors: 9, layersAligned: true, chairsAnchored: true, responsive: true,
       sampleCount: 2268, actorClicks: 126, labelClicks: 14, badgeClicks: 14, nameplateClicks: 9, touchRoster: true,
       touchZones: true, touchClicks: 18,
       pointerBlocked: [], labelsWrong: [], depthOrder: true, paused: true, resumed: true,
     },
     initial: {
-      reactVersion: '19.3.1', scene: 1, backdrop: 1, actors: 9, desks: 6, chairs: 6,
+      reactVersion: '19.3.1', scene: 1, backdrop: 1, actors: 9, desks: 6, chairs: 6, screens: 6, screensLit: 6,
       duty: { waiting: 2, working: 8, recent: 0, state: 'normal' },
       rosterRows: 10, rosterIds: ['root', 'child-1', 'child-2', 'child-3', 'child-4', 'child-5', 'child-6', 'child-7', 'child-8', 'child-9'],
       overflowRow: true,
@@ -235,6 +235,8 @@ test('scenario summary rejects each failed invariant with a readable check name 
   const cases = [
     ['initial.actors', o => { o.initial.actors = 8 }, /initial stage has 9 actors/],
     ['initial.chairs', o => { o.initial.chairs = 5 }, /initial stage has 6 chairs/],
+    ['initial.screens', o => { o.initial.screens = 5 }, /initial stage has 6 desk screens/],
+    ['initial.screensLit', o => { o.initial.screensLit = 5 }, /occupied desks light their screens/],
     ['initial.duty waiting', o => { o.initial.duty.waiting = 1 }, /initial DutyBar waiting count/],
     ['initial.roster overflow', o => { o.initial.rosterIds = o.initial.rosterIds.filter(id => id !== 'child-9') }, /initial roster contains the overflow row/],
     ['initial.standby', o => { o.initial.actorPlacements.foxtrot = 'seat' }, /three standby actors are on stage/],

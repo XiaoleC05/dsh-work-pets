@@ -115,11 +115,11 @@ test('zones and entrance stay within the world and use known kinds', () => {
 
 test('actor tones, clip action names and asset paths are validated', () => {
   const tone = copy()
-  delete tone.actors.capybara.tone.accent
-  assert.match(errorsOf(tone), /actors\.capybara\.tone\.accent: required/)
+  delete tone.actors.marvis.tone.accent
+  assert.match(errorsOf(tone), /actors\.marvis\.tone\.accent: required/)
   const clip = copy()
-  clip.actors.capybara.art = { clips: { dance: 'actors/capybara.webp' } }
-  assert.match(errorsOf(clip), /actors\.capybara\.art\.clips\.dance: unknown action/)
+  clip.actors.marvis.art = { clips: { dance: 'actors/marvis.webp' } }
+  assert.match(errorsOf(clip), /actors\.marvis\.art\.clips\.dance: unknown action/)
   for (const path of ['../escape.webp', '/actors/a.webp', 'actors\\a.webp', 'https://x/a.webp', 'actors/a.exe', 'actors//a.webp', 'actors/./a.webp']) {
     const bad = copy()
     bad.stage.art.backdrop = path
@@ -136,22 +136,26 @@ test('collectArtEntries lists slots in order and deduplicates paths for inlining
   const art = copy()
   art.stage.art = { backdrop: 'stage/backdrop.webp', foreground: 'stage/foreground.webp', desks: { main: 'stage/main.webp' } }
   for (const actor of Object.values(art.actors)) actor.art = null
-  art.actors.capybara.art = {
-    clips: { think: 'actors/capybara/think.webp', wait: 'actors/shared.webp' },
+  art.actors.marvis.art = {
+    clips: { think: 'actors/marvis/think.webp', wait: 'actors/shared.webp' },
   }
-  art.actors.owl.art = { clips: { read: 'actors/shared.webp', wait: 'actors/owl-wait.gif' } }
+  art.actors.extra = {
+    labelKey: 'animal_extra',
+    tone: { ...art.actors.marvis.tone },
+    art: { clips: { read: 'actors/shared.webp', wait: 'actors/extra-wait.gif' } },
+  }
   assert.deepEqual(collectArtEntries(art).map(entry => [entry.role, entry.owner, entry.action ?? null, entry.path]), [
     ['backdrop', 'stage', null, 'stage/backdrop.webp'],
     ['foreground', 'stage', null, 'stage/foreground.webp'],
     ['desk', 'desk:main', null, 'stage/main.webp'],
-    ['clip', 'actor:capybara', 'think', 'actors/capybara/think.webp'],
-    ['clip', 'actor:capybara', 'wait', 'actors/shared.webp'],
-    ['clip', 'actor:owl', 'read', 'actors/shared.webp'],
-    ['clip', 'actor:owl', 'wait', 'actors/owl-wait.gif'],
+    ['clip', 'actor:marvis', 'think', 'actors/marvis/think.webp'],
+    ['clip', 'actor:marvis', 'wait', 'actors/shared.webp'],
+    ['clip', 'actor:extra', 'read', 'actors/shared.webp'],
+    ['clip', 'actor:extra', 'wait', 'actors/extra-wait.gif'],
   ])
   assert.deepEqual(collectAssetRefs(art), [
-    'stage/backdrop.webp', 'stage/foreground.webp', 'stage/main.webp', 'actors/capybara/think.webp',
-    'actors/shared.webp', 'actors/owl-wait.gif',
+    'stage/backdrop.webp', 'stage/foreground.webp', 'stage/main.webp', 'actors/marvis/think.webp',
+    'actors/shared.webp', 'actors/extra-wait.gif',
   ])
   assert.deepEqual(validateManifest(art), { ok: true, errors: [] })
   art.stage.art = { backdrop: null, foreground: null }

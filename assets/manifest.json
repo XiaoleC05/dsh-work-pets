@@ -96,155 +96,35 @@
     ]
   },
   "seats": [
-    {"id": "main", "role": "main", "species": "capybara", "cell": {"x": 6.55, "y": 2.8}, "desk": {"x": 5.4, "y": 3.28, "width": 2.3, "depth": 0.88, "height": 0.89}},
-    {"id": "sub1", "role": "sub", "species": "owl", "cell": {"x": 11.05, "y": 2.8}, "desk": {"x": 9.9, "y": 3.28, "width": 2.3, "depth": 0.88, "height": 0.89}},
-    {"id": "sub2", "role": "sub", "species": "beaver", "cell": {"x": 6.55, "y": 5.65}, "desk": {"x": 5.4, "y": 6.13, "width": 2.3, "depth": 0.88, "height": 0.89}},
-    {"id": "sub3", "role": "sub", "species": "fox", "cell": {"x": 11.05, "y": 5.65}, "desk": {"x": 9.9, "y": 6.13, "width": 2.3, "depth": 0.88, "height": 0.89}},
-    {"id": "sub4", "role": "sub", "species": "frog", "cell": {"x": 6.55, "y": 8.5}, "desk": {"x": 5.4, "y": 8.98, "width": 2.3, "depth": 0.88, "height": 0.89}},
-    {"id": "sub5", "role": "sub", "species": "duck", "cell": {"x": 11.05, "y": 8.5}, "desk": {"x": 9.9, "y": 8.98, "width": 2.3, "depth": 0.88, "height": 0.89}}
+    {"id": "main", "role": "main", "species": "marvis", "cell": {"x": 6.55, "y": 2.8}, "desk": {"x": 5.4, "y": 1.67, "width": 2.3, "depth": 0.88, "height": 0.89}},
+    {"id": "sub1", "role": "sub", "species": "marvis", "cell": {"x": 11.05, "y": 2.8}, "desk": {"x": 9.9, "y": 1.67, "width": 2.3, "depth": 0.88, "height": 0.89}},
+    {"id": "sub2", "role": "sub", "species": "marvis", "cell": {"x": 6.55, "y": 5.65}, "desk": {"x": 5.4, "y": 4.52, "width": 2.3, "depth": 0.88, "height": 0.89}},
+    {"id": "sub3", "role": "sub", "species": "marvis", "cell": {"x": 11.05, "y": 5.65}, "desk": {"x": 9.9, "y": 4.52, "width": 2.3, "depth": 0.88, "height": 0.89}},
+    {"id": "sub4", "role": "sub", "species": "marvis", "cell": {"x": 6.55, "y": 8.5}, "desk": {"x": 5.4, "y": 7.37, "width": 2.3, "depth": 0.88, "height": 0.89}},
+    {"id": "sub5", "role": "sub", "species": "marvis", "cell": {"x": 11.05, "y": 8.5}, "desk": {"x": 9.9, "y": 7.37, "width": 2.3, "depth": 0.88, "height": 0.89}}
   ],
   "actors": {
-    "capybara": {
-      "labelKey": "animal_capybara",
+    "marvis": {
+      "labelKey": "animal_marvis",
       "tone": {
-        "fur": "#b88b67",
-        "furLight": "#e0bea0",
-        "furDark": "#7e5b40",
-        "belly": "#f5e6d6",
-        "accent": "#e07055",
-        "ink": "#3b2b24"
+        "fur": "#141414",
+        "furLight": "#3a3a3a",
+        "furDark": "#000000",
+        "belly": "#f5f5f5",
+        "accent": "#e60012",
+        "ink": "#141414"
       },
       "art": {
         "clips": {
-          "think": "actors/capybara/think.svg",
-          "read": "actors/capybara/read.svg",
-          "write": "actors/capybara/write.svg",
-          "terminal": "actors/capybara/terminal.svg",
-          "net": "actors/capybara/net.svg",
-          "work": "actors/capybara/work.svg",
-          "wait": "actors/capybara/wait.svg",
-          "cheer": "actors/capybara/cheer.svg",
-          "fail": "actors/capybara/fail.svg"
-        }
-      }
-    },
-    "owl": {
-      "labelKey": "animal_owl",
-      "tone": {
-        "fur": "#8c7b70",
-        "furLight": "#c5b5a7",
-        "furDark": "#5f5149",
-        "belly": "#f3e9dc",
-        "accent": "#e28a4e",
-        "ink": "#2f2925"
-      },
-      "art": {
-        "clips": {
-          "think": "actors/owl/think.svg",
-          "read": "actors/owl/read.svg",
-          "write": "actors/owl/write.svg",
-          "terminal": "actors/owl/terminal.svg",
-          "net": "actors/owl/net.svg",
-          "work": "actors/owl/work.svg",
-          "wait": "actors/owl/wait.svg",
-          "cheer": "actors/owl/cheer.svg",
-          "fail": "actors/owl/fail.svg"
-        }
-      }
-    },
-    "beaver": {
-      "labelKey": "animal_beaver",
-      "tone": {
-        "fur": "#9a6f4e",
-        "furLight": "#cfa37e",
-        "furDark": "#694730",
-        "belly": "#f0dcc4",
-        "accent": "#4c9b8e",
-        "ink": "#35251b"
-      },
-      "art": {
-        "clips": {
-          "think": "actors/beaver/think.svg",
-          "read": "actors/beaver/read.svg",
-          "write": "actors/beaver/write.svg",
-          "terminal": "actors/beaver/terminal.svg",
-          "net": "actors/beaver/net.svg",
-          "work": "actors/beaver/work.svg",
-          "wait": "actors/beaver/wait.svg",
-          "cheer": "actors/beaver/cheer.svg",
-          "fail": "actors/beaver/fail.svg"
-        }
-      }
-    },
-    "fox": {
-      "labelKey": "animal_fox",
-      "tone": {
-        "fur": "#dc8c53",
-        "furLight": "#f6bd89",
-        "furDark": "#a45b2f",
-        "belly": "#fff1e1",
-        "accent": "#d9534f",
-        "ink": "#3e2a1f"
-      },
-      "art": {
-        "clips": {
-          "think": "actors/fox/think.svg",
-          "read": "actors/fox/read.svg",
-          "write": "actors/fox/write.svg",
-          "terminal": "actors/fox/terminal.svg",
-          "net": "actors/fox/net.svg",
-          "work": "actors/fox/work.svg",
-          "wait": "actors/fox/wait.svg",
-          "cheer": "actors/fox/cheer.svg",
-          "fail": "actors/fox/fail.svg"
-        }
-      }
-    },
-    "frog": {
-      "labelKey": "animal_frog",
-      "tone": {
-        "fur": "#76a77e",
-        "furLight": "#b2d5a4",
-        "furDark": "#4e7660",
-        "belly": "#f2e9c9",
-        "accent": "#e98169",
-        "ink": "#283b2d"
-      },
-      "art": {
-        "clips": {
-          "think": "actors/frog/think.svg",
-          "read": "actors/frog/read.svg",
-          "write": "actors/frog/write.svg",
-          "terminal": "actors/frog/terminal.svg",
-          "net": "actors/frog/net.svg",
-          "work": "actors/frog/work.svg",
-          "wait": "actors/frog/wait.svg",
-          "cheer": "actors/frog/cheer.svg",
-          "fail": "actors/frog/fail.svg"
-        }
-      }
-    },
-    "duck": {
-      "labelKey": "animal_duck",
-      "tone": {
-        "fur": "#e9c56f",
-        "furLight": "#fae6a5",
-        "furDark": "#bf9847",
-        "belly": "#fff5dc",
-        "accent": "#5b9fc4",
-        "ink": "#44351f"
-      },
-      "art": {
-        "clips": {
-          "think": "actors/duck/think.svg",
-          "read": "actors/duck/read.svg",
-          "write": "actors/duck/write.svg",
-          "terminal": "actors/duck/terminal.svg",
-          "net": "actors/duck/net.svg",
-          "work": "actors/duck/work.svg",
-          "wait": "actors/duck/wait.svg",
-          "cheer": "actors/duck/cheer.svg",
-          "fail": "actors/duck/fail.svg"
+          "think": "actors/marvis/think.svg",
+          "read": "actors/marvis/read.svg",
+          "write": "actors/marvis/write.svg",
+          "terminal": "actors/marvis/terminal.svg",
+          "net": "actors/marvis/net.svg",
+          "work": "actors/marvis/work.svg",
+          "wait": "actors/marvis/wait.svg",
+          "cheer": "actors/marvis/cheer.svg",
+          "fail": "actors/marvis/fail.svg"
         }
       }
     }

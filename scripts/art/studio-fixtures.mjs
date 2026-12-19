@@ -1,3 +1,4 @@
+import { DESK_MONITOR } from '../../src/client/stage-model.js'
 import { box, curve, dot, group, ink, oval, px, stroke } from './svg.mjs'
 import { at, line, palette, plant, seed, shadow, slab, warm, xy } from './studio-kit.mjs'
 
@@ -161,23 +162,19 @@ export function loungeStation({ x, y, w, h }) {
   x, y), { id: 'lounge-sofa' })
 }
 
-export function deskChair(cx, cy, rotation = 0) {
-  return group(at(
-    shadow(3, 8, 49, 20, 0.92)
-    + stroke('M0-5V10m0-2-18 10m18-10 18 10m-18-10-25 4m25-4 24 1', '#252b2b', 2.8)
-    + stroke('M0 8L-18 17m18-9 18 9m-18-9-24 3m24-3 23 0', '#7e8276', 0.73)
-    + [-23, -17, 17, 23].map((x, i) => oval(x, i === 0 || i === 3 ? 13 : 18, 3.6, 2.1, '#0f1416')).join('')
-    + box(-18, -14, 36, 21, 7, '#292f2e')
-    + box(-18, -18, 36, 22, 7, ink('felt'), { stroke: '#697a6d', 'stroke-width': 0.66 })
-    + stroke('M-16-10Q0-16 16-10', '#a49780', 0.52, { opacity: 0.56 })
-    + curve('M-21-7L-23-31Q-22-37-16-38Q0-42 16-38Q22-37 23-31L21-7Q1-1-21-7Z', '#313b37')
-    + curve('M-19-8L-20-31Q-19-35-14-36Q0-40 14-36Q20-35 20-31L19-8Q0-4-19-8Z', ink('felt'))
-    + curve('M-19-8L-20-31Q-19-35-14-36Q0-40 14-36Q20-35 20-31L19-8Q0-4-19-8Z',
-      ink('material-grain'))
-    + line(-14, -32, 14, -32, '#738173', 0.62, { opacity: 0.52 })
-    + stroke('M-22-15h-7v13m51-13h7v13', '#929687', 2.35)
-    + stroke('M-31-16h12m38 0h12', '#3f4a44', 3.7), 0, 0),
-  { transform: 'translate(' + xy(cx, cy) + ') rotate(' + rotation + ')' })
+/** 共享椅子：背面视角，靠背在最近处。画在盒子左上角，盒子尺寸见 STAGE_CHAIR。 */
+export function deskChair() {
+  return shadow(42, 51, 30, 6, 0.7)
+    + box(39, 36, 6, 11, 1.5, '#6f6b64')
+    + stroke('M42 46L17 51M42 46L42 53M42 46L67 51', '#a9a49b', 4)
+    + [17, 42, 67].map(x => dot(x, x === 42 ? 54 : 52, 2.6, '#3a3835')).join('')
+    + box(9, 28, 66, 10, 5, '#cfcac1')
+    + box(3, 12, 8, 22, 3, '#c4beb4') + box(73, 12, 8, 22, 3, '#c4beb4')
+    + box(2, 10, 10, 6, 3, '#8f897f') + box(72, 10, 10, 6, 3, '#8f897f')
+    + box(38, 32, 8, 8, 2, '#8f897f')
+    + box(19, 0, 46, 34, 9, '#e9e5dd', { stroke: '#b9b3a8', 'stroke-width': 0.8 })
+    + box(24, 4, 36, 26, 6, '#f6f3ee')
+    + box(36, 6, 12, 3, 1.5, '#8f897f')
 }
 
 function deskLamp(x, y, i) {
@@ -276,12 +273,12 @@ export function paintDesk(manifest, seat, index, geometry) {
     + shadow(x + 10, y + h - 4, 17, 4.8, 0.94)
     + shadow(x + w - 13, y + h - 4, 21, 5, 0.88)
     + at(steel + counter + details
-      + box(w - 66, h - 16, 50, 14, 3.2, ink('felt'), { stroke: '#7f8978', 'stroke-width': 0.64 })
+      + box(w * DESK_MONITOR.centerX - 25, h - 16, 50, 14, 3.2, ink('felt'), { stroke: '#7f8978', 'stroke-width': 0.64 })
       + deskLamp(17.8, h - 10, index)
       + notebook(29, h - 10, index)
-      + keyboard(w - 45, h - 8.5)
-      + oval(w - 40, 28, 45, 25, ink('screen-light'))
-      + screen(w - 32, 14.5, index)
+      + keyboard(w * DESK_MONITOR.centerX, h - 8.5)
+      + oval(w * DESK_MONITOR.centerX, 28, 45, 25, ink('screen-light'))
+      + screen(w * DESK_MONITOR.centerX, DESK_MONITOR.offsetY, index)
       + crockery(21.9, h - 20, '#a88a6e', 0.81)
       + (seat.role === 'main' ? at(box(0, -6, 16, 7, 1.25, '#b89870')
         + box(1, -5, 14, 5, 1, '#4a645b')

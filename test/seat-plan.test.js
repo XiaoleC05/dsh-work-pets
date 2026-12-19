@@ -249,79 +249,74 @@ test('samePlacements compares seats, standby mapping, priority and overflow', ()
   assert.equal(samePlacements(null, { seats: {}, standby: {}, standbyOrder: [], overflow: [] }), true)
 })
 
-test('planPersonas fixes root species and distributes children least-used first', () => {
+test('planPersonas gives every agent the single shipped species', () => {
   const previous = new Map()
   const first = planPersonas(manifest, ['root', 'a', 'b'], previous)
   assert.equal(first instanceof Map, true)
-  assert.deepEqual([...first], [['root', 'capybara'], ['a', 'owl'], ['b', 'beaver']])
+  assert.deepEqual([...first], [['root', 'marvis'], ['a', 'marvis'], ['b', 'marvis']])
   assert.equal(previous.size, 0, 'previous map is not mutated')
 
-  const five = planPersonas(manifest, ['root', 'a', 'b', 'c', 'd', 'e'], new Map())
-  assert.deepEqual(['a', 'b', 'c', 'd', 'e'].map(id => five.get(id)), ['owl', 'beaver', 'fox', 'frog', 'duck'])
-  const six = planPersonas(manifest, ['root', 'a', 'b', 'c', 'd', 'e', 'f'], five)
-  assert.equal(six.get('f'), 'owl', 'sixth child repeats the first pool species')
-  const seven = planPersonas(manifest, ['root', 'a', 'b', 'c', 'd', 'e', 'f', 'g'], six)
-  assert.equal(seven.get('g'), 'beaver')
-  assert.deepEqual(['a', 'b', 'c', 'd', 'e', 'f'].map(id => seven.get(id)), ['owl', 'beaver', 'fox', 'frog', 'duck', 'owl'])
+  const seven = planPersonas(manifest, ['root', 'a', 'b', 'c', 'd', 'e', 'f', 'g'], new Map())
+  assert.deepEqual(['root', 'a', 'b', 'c', 'd', 'e', 'f', 'g'].map(id => seven.get(id)), Array(8).fill('marvis'))
 })
 
 test('planPersonas keeps assignments stable across reordering, absence, re-entry and promotion', () => {
   const original = planPersonas(manifest, ['root', 'a', 'b', 'c', 'd', 'e', 'f'], new Map())
   const reordered = planPersonas(manifest, ['f', 'e', 'd', 'c', 'b', 'a', 'root'], original, 'root')
   for (const id of ['root', 'a', 'b', 'c', 'd', 'e', 'f']) assert.equal(reordered.get(id), original.get(id))
-  assert.equal(reordered.get('root'), 'capybara')
+  assert.equal(reordered.get('root'), 'marvis')
 
-  // 'a' exited but stays in the registry. Only active usage counts, so the next child takes owl.
+  // 'a' exited but stays in the registry.
   const exited = planPersonas(manifest, ['root', 'b', 'c', 'd', 'e', 'f', 'h'], original)
-  assert.equal(exited.get('a'), 'owl')
-  assert.equal(exited.get('h'), 'owl')
-  assert.equal(exited.get('f'), 'owl')
+  assert.equal(exited.get('a'), 'marvis')
+  assert.equal(exited.get('h'), 'marvis')
+  assert.equal(exited.get('f'), 'marvis')
 
-  // Re-entry reuses the recorded persona; a brand-new child picks the least-used remaining pool entry.
+  // Re-entry reuses the recorded persona; a brand-new child gets the same single species.
   const reentered = planPersonas(manifest, ['root', 'a', 'x'], new Map([...original].filter(([id]) => id === 'root' || id === 'a' || id === 'f')))
-  assert.equal(reentered.get('a'), 'owl')
-  assert.equal(reentered.get('f'), 'owl')
-  assert.equal(reentered.get('x'), 'beaver')
+  assert.equal(reentered.get('a'), 'marvis')
+  assert.equal(reentered.get('f'), 'marvis')
+  assert.equal(reentered.get('x'), 'marvis')
 })
 
 test('planPersonas identifies an inactive root, resets on root switch and handles metadata entries', () => {
   const args = ['a', 'b']
   args.rootId = null
   const noRoot = planPersonas(manifest, args, new Map())
-  assert.deepEqual([...noRoot], [['a', 'owl'], ['b', 'beaver']])
+  assert.deepEqual([...noRoot], [['a', 'marvis'], ['b', 'marvis']])
   const explicitNone = planPersonas(manifest, ['a', 'b'], new Map(), null)
-  assert.deepEqual([...explicitNone], [['a', 'owl'], ['b', 'beaver']])
+  assert.deepEqual([...explicitNone], [['a', 'marvis'], ['b', 'marvis']])
 
   const rootEarlier = planPersonas(manifest, ['root', 'a', 'b'], new Map())
   const rootInactive = planPersonas(manifest, ['a', 'b', 'c'], rootEarlier)
-  assert.equal(rootInactive.get('root'), 'capybara')
-  assert.deepEqual(['a', 'b', 'c'].map(id => rootInactive.get(id)), ['owl', 'beaver', 'fox'])
+  assert.equal(rootInactive.get('root'), 'marvis')
+  assert.deepEqual(['a', 'b', 'c'].map(id => rootInactive.get(id)), ['marvis', 'marvis', 'marvis'])
 
   const switched = planPersonas(manifest, ['new-root', 'x', 'y'], new Map())
-  assert.deepEqual([...switched], [['new-root', 'capybara'], ['x', 'owl'], ['y', 'beaver']])
+  assert.deepEqual([...switched], [['new-root', 'marvis'], ['x', 'marvis'], ['y', 'marvis']])
 
   const objectEntries = [
     { id: 'child', depth: 1 },
     { id: 'boss', depth: 0 },
   ]
   const byDepth = planPersonas(manifest, objectEntries, new Map())
-  assert.equal(byDepth.get('boss'), 'capybara')
-  assert.equal(byDepth.get('child'), 'owl')
+  assert.equal(byDepth.get('boss'), 'marvis')
+  assert.equal(byDepth.get('child'), 'marvis')
 
   const busyItems = new Map([
     ['child', { agent: { id: 'child', depth: 1 } }],
     ['boss', { agent: { id: 'boss', depth: 0 } }],
   ])
   const byBusyMap = planPersonas(manifest, busyItems, new Map())
-  assert.equal(byBusyMap.get('boss'), 'capybara')
-  assert.equal(byBusyMap.get('child'), 'owl')
+  assert.equal(byBusyMap.get('boss'), 'marvis')
+  assert.equal(byBusyMap.get('child'), 'marvis')
 })
 
 test('planPersonas falls back safely without actors and follows the main seat species', () => {
   const noActors = planPersonas({ actors: {}, seats: [] }, ['root', 'a', 'b'], new Map())
-  assert.equal(noActors.get('root'), 'capybara')
-  assert.equal(noActors.get('a'), 'owl')
-  assert.equal(noActors.get('b'), 'beaver')
+  assert.equal(noActors.get('root'), 'marvis')
+  assert.equal(noActors.get('a'), 'marvis')
+  assert.equal(noActors.get('b'), 'marvis')
   assert.doesNotThrow(() => planPersonas({}, ['root', 'a'], undefined))
 
   const custom = {
