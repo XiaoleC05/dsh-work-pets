@@ -252,6 +252,10 @@ export function collectArtEntries(manifest) {
   const art = manifest?.stage?.art
   if (art?.backdrop) entries.push({ path: art.backdrop, role: 'backdrop', owner: 'stage' })
   if (art?.foreground) entries.push({ path: art.foreground, role: 'foreground', owner: 'stage' })
+  for (const seatId of SCENE_SEAT_IDS) {
+    const path = art?.desks?.[seatId]
+    if (typeof path === 'string' && path !== '') entries.push({ path, role: 'desk', owner: `desk:${seatId}` })
+  }
   for (const [species, actor] of Object.entries(manifest?.actors ?? {})) {
     const clips = actor?.art?.clips
     if (!sceneIsRecord(clips)) continue
@@ -310,9 +314,18 @@ export function validateManifest(manifest) {
     if (stage.art !== undefined) {
       if (!sceneIsRecord(stage.art)) errors.push('stage.art: not an object')
       else {
-        sceneKeys(stage.art, ['backdrop', 'foreground'], 'stage.art', errors)
+        sceneKeys(stage.art, ['backdrop', 'foreground', 'desks'], 'stage.art', errors)
         sceneAssetPath(stage.art.backdrop, 'stage.art.backdrop', errors)
         sceneAssetPath(stage.art.foreground, 'stage.art.foreground', errors)
+        if (stage.art.desks !== undefined) {
+          if (!sceneIsRecord(stage.art.desks)) errors.push('stage.art.desks: not an object')
+          else {
+            sceneKeys(stage.art.desks, SCENE_SEAT_IDS, 'stage.art.desks', errors)
+            for (const [seatId, path] of Object.entries(stage.art.desks)) {
+              sceneAssetPath(path, `stage.art.desks.${seatId}`, errors)
+            }
+          }
+        }
       }
     }
   }

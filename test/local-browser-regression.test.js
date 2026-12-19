@@ -145,6 +145,11 @@ test('React chunk lookup finds a complete dsh-client-ui-react lib and prefers th
 
 function validObserved() {
   return {
+    art: {
+      decoded: 62, icon: true, preview: true, actors: 9, layersAligned: true, responsive: true,
+      sampleCount: 2268, actorClicks: 126, labelClicks: 14, badgeClicks: 14, touchRoster: true,
+      pointerBlocked: [], labelsWrong: [], depthOrder: true, paused: true, resumed: true,
+    },
     initial: {
       reactVersion: '19.3.1', scene: 1, backdrop: 1, actors: 9, desks: 6,
       duty: { waiting: 2, working: 8, recent: 0, state: 'normal' },
@@ -189,7 +194,7 @@ function validObserved() {
       },
     },
     reduced: {
-      mediaMatches: true, beforeNonPresent: 0, charliePhases: [],
+      mediaMatches: true, artStill: true, beforeNonPresent: 0, charliePhases: [],
       stable: {
         actors: 8, desks: 6, rosterRows: 8,
         placements: {
@@ -225,6 +230,13 @@ test('scenario summary rejects each failed invariant with a readable check name 
     ['initial.standby', o => { o.initial.actorPlacements.foxtrot = 'seat' }, /three standby actors are on stage/],
     ['initial.waiting reminder', o => { o.initial.waitingNoticeText = 'bravo 正在等待你处理' }, /waiting reminder lists the waiting agents/],
     ['initial.shortcut', o => { o.initial.shortcutCommandId = null }, /shortcut command registered/],
+    ['art.body', o => { o.art.pointerBlocked = [{ width: 300, actor: 'alpha' }] }, /each painted actor is reachable/],
+    ['art.labels', o => { o.art.labelsWrong = ['360px bravo'] }, /waiting labels are visible/],
+    ['art.sampleCount', o => { o.art.sampleCount-- }, /all motion samples/],
+    ['art.actorClicks', o => { o.art.actorClicks-- }, /body and foot clicks/],
+    ['art.labelClicks', o => { o.art.labelClicks-- }, /waiting label clicks/],
+    ['art.badgeClicks', o => { o.art.badgeClicks-- }, /waiting badge clicks/],
+    ['art.touchRoster', o => { o.art.touchRoster = false }, /44px roster targets/],
     ['detail.focus', o => { o.detail.activeElementIsCard = false }, /detail card receives focus/],
     ['closeDetail.focus', o => { o.closeDetail.focusRestored = false }, /restores focus to the actor trigger/],
     ['roster.search', o => { o.roster.queryRows = 3 }, /roster search narrows to charlie/],

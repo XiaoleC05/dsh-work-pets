@@ -1,6 +1,6 @@
 {
   "name": "dsh-work-pets",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "DSH 右侧栏 2.5D 等距动物办公室与值班台：六工位、三候场位沿走廊图调度真实智能体，提供值班概览、可搜索名册、近期动态与快捷键。",
   "private": true,
   "type": "module",
@@ -25,11 +25,14 @@
     "docs",
     "icon.svg",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
     "test": "node --test test/*.test.js",
     "check": "node scripts/check-syntax.mjs",
+    "art:generate": "node scripts/generate-art.mjs",
+    "art:check": "node scripts/generate-art.mjs --check",
     "build:assets": "node scripts/check-assets.mjs",
     "build:client": "node scripts/build-client.mjs",
     "build": "node scripts/check-assets.mjs && node scripts/build-client.mjs"

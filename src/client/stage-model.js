@@ -1,7 +1,12 @@
 import { projectPoint } from '../shared/iso.js'
 
-/** 占位角色在逻辑舞台坐标里的基准尺寸；正式帧图按同一锚点等比替换。 */
+/** 名字避让范围包含动作边缘和回退图形。 */
 export const ACTOR_FOOTPRINT = Object.freeze({ width: 88, height: 112 })
+export const STAGE_SPRITE = Object.freeze({ width: 80, height: 102 })
+// 对角紧邻的两排脚底相差 89.1 个舞台像素。
+const ACTOR_TARGET = { width: 76, height: 89, minimum: 24 }
+const LABEL_HEIGHT = 22
+const LABEL_GAP = 6
 
 /** 舞台各层 z-index。世界对象的 z-index 由 depthZIndex 计算，必须低于前景与标签。 */
 export const STAGE_Z = Object.freeze({ worldBase: 1, depthScale: 4, foreground: 94, chips: 96 })
@@ -24,6 +29,55 @@ export function deskDepth(seat) {
 
 export function actorAnchor(seat, projection) {
   return projectPoint({ x: seat.cell.x, y: seat.cell.y, z: 0 }, projection)
+}
+
+export function actorStageBounds(anchor, scale) {
+  const width = Math.max(ACTOR_TARGET.minimum, ACTOR_TARGET.width * scale)
+  const height = Math.max(ACTOR_TARGET.minimum, ACTOR_TARGET.height * scale)
+  return { left: anchor.x * scale - width / 2, top: anchor.y * scale - height, width, height }
+}
+
+function overlaps(a, b) {
+  return a.left < b.left + b.width && a.left + a.width > b.left
+    && a.top < b.top + b.height && a.top + a.height > b.top
+}
+
+export function placeStageLabels(actors, selected, scale, stageWidth, stageHeight) {
+  const painted = actors.map(({ anchor }) => ({
+    left: (anchor.x - ACTOR_FOOTPRINT.width / 2) * scale,
+    top: (anchor.y - ACTOR_FOOTPRINT.height) * scale,
+    width: ACTOR_FOOTPRINT.width * scale, height: ACTOR_FOOTPRINT.height * scale,
+  }))
+  const occupied = painted.concat(actors.map(({ anchor }) => actorStageBounds(anchor, scale)))
+  const order = actors.map((actor, index) => ({ actor, index }))
+    .filter(({ actor }) => (actor.item.phase || 'present') === 'present'
+      && (actor.agentId === selected || actor.item.activity?.waiting))
+    .sort((a, b) => Number(b.actor.agentId === selected) - Number(a.actor.agentId === selected))
+  const width = Math.min(120, Math.max(64, Math.round(stageWidth * 0.21)))
+  const height = LABEL_HEIGHT
+  const labels = new Map()
+  for (const { actor, index } of order) {
+    const figure = painted[index]
+    const center = figure.left + figure.width / 2
+    const middle = figure.top + (figure.height - height) / 2
+    const above = Math.max(4, figure.top - height - LABEL_GAP)
+    const below = Math.min(stageHeight - height - 4, figure.top + figure.height + LABEL_GAP)
+    const left = figure.left - width - LABEL_GAP
+    const right = figure.left + figure.width + LABEL_GAP
+    const positions = [
+      [center - width / 2, above], [right, middle], [left, middle],
+      [right, figure.top], [left, figure.top],
+      [center - width / 2, below], [right, below], [left, below],
+    ]
+    for (const [x, y] of positions) {
+      const box = { left: Math.max(4, Math.min(x, stageWidth - width - 4)), top: y, width, height }
+      if (y < 4 || y + height > stageHeight - 4 || occupied.some(other => overlaps(box, other))) continue
+      labels.set(actor.agentId, box)
+      occupied.push(box)
+      break
+    }
+  }
+  return labels
 }
 
 /** 入座/离场用屏幕空间位移，不做像素网格取整。旧版直线位移；新运行时用 navigation.js 的路线。 */
@@ -55,6 +109,14 @@ export function actorArtPath(manifest, species, action) {
 
 function stageHasBackdrop(manifest) {
   return typeof manifest.stage?.art?.backdrop === 'string' && manifest.stage.art.backdrop !== ''
+}
+
+function stageDeskObject(manifest, seat, hasBackdrop, order) {
+  const path = manifest.stage?.art?.desks?.[seat.id]
+  const art = typeof path === 'string' && path !== '' ? path : null
+  if (hasBackdrop && art === null) return null
+  const depth = deskDepth(seat)
+  return { kind: 'desk', key: 'desk:' + seat.id, seat, art, depth, zIndex: depthZIndex(depth), order }
 }
 
 function stageStandbyNodes(manifest) {
@@ -192,11 +254,10 @@ function stageBuildLegacyObjects(manifest, seatMap, items) {
   const objects = []
   let order = 0
   for (const seat of manifest.seats) {
-    if (!hasBackdrop) {
-      const depth = deskDepth(seat)
-      objects.push({
-        kind: 'desk', key: 'desk:' + seat.id, seat, depth, zIndex: depthZIndex(depth), order: order++,
-      })
+    const desk = stageDeskObject(manifest, seat, hasBackdrop, order)
+    if (desk !== null) {
+      objects.push(desk)
+      order++
     }
     const id = seatMap instanceof Map ? seatMap.get(seat.id) : seatMap?.[seat.id]
     const item = id ? stageItemOf(items, id) : null
@@ -279,11 +340,10 @@ function stageBuildPlanObjects(manifest, plan, items, speciesById) {
   }
 
   for (const seat of manifest.seats) {
-    if (!hasBackdrop) {
-      const depth = deskDepth(seat)
-      objects.push({
-        kind: 'desk', key: 'desk:' + seat.id, seat, depth, zIndex: depthZIndex(depth), order: order++,
-      })
+    const desk = stageDeskObject(manifest, seat, hasBackdrop, order)
+    if (desk !== null) {
+      objects.push(desk)
+      order++
     }
     const id = planSeats[seat.id] ?? (seat.role === 'main' ? plan.main ?? null : null)
     if (typeof id === 'string' && id !== '') {

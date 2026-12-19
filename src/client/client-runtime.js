@@ -4,7 +4,7 @@ import { childAddress } from './agent-tree.js'
 import { createOfficeStore, mergeCompletionNotices, pruneCompletionNotices, shouldOfferSessionJump, shouldShowCompletionNotice } from './office-store.js'
 import { createTooltip } from './tooltip.js'
 import { polygonPoints, projectPoint, projectRect } from '../shared/iso.js'
-import { actorArtPath, buildStageObjects, depthZIndex, fitStageScale } from './stage-model.js'
+import { STAGE_SPRITE, actorArtPath, actorStageBounds, buildStageObjects, depthZIndex, fitStageScale, placeStageLabels } from './stage-model.js'
 import { compileNavigation, planTravel, routeKeyframes, routePointAt } from './navigation.js'
 import { createDetailComponents } from './detail-card.js'
 import { formatDuration } from './constants.js'
@@ -265,7 +265,7 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
   }
 
   function ActorNode(props) {
-    const { object, scale, t, select, selected, onMotionDone, visible, motion, rovingId, actorIndex, onActorFocus } = props
+    const { object, scale, t, select, selected, labelPosition, onMotionDone, visible, motion, rovingId, actorIndex, onActorFocus } = props
     const { item, species } = object
     const phase = item.phase || 'present'
     const activity = item.activity || {}
@@ -278,18 +278,10 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
     const waitKind = waitKindText(activity, t)
     const label = name + ' — ' + t(actionKey) + (waitKind ? ' · ' + waitKind : '')
     const tone = ACTORS[species]?.tone ?? FALLBACK_TONE
-    const anchor = object.anchor
-    const baseX = anchor.x * scale
-    const baseY = anchor.y * scale
     const playState = motion.pageVisible && visible ? 'running' : 'paused'
     const clipRef = actorArtPath(MANIFEST, species, action)
     const clip = img(clipRef)
-    const buttonWidth = Math.max(56, 96 * scale)
-    const actorHeight = 112 * scale
-    const groundInset = Math.max(2, 4 * scale)
-    const buttonHeight = Math.max(78, actorHeight + 34)
-    // 窄栏缩放很小时，名字胶囊会互相压住；只保留等待/选中者的标签，完整名称仍在 aria-label 与 Tooltip 里。
-    const showLabel = scale >= 0.48 || activity.waiting || selected
+    const { left, top, width, height } = actorStageBounds(object.anchor, scale)
     const statusColor = pose === 'cheer' ? '#3d9d6d'
       : pose === 'fail' ? '#d6534a'
         : activity.waiting ? '#e98a36'
@@ -446,26 +438,28 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
       'data-wp-placement': object.placement?.kind ?? '',
       tabIndex: agentId === rovingId ? 0 : -1,
       style: {
-        left: baseX - buttonWidth / 2,
-        top: baseY - (buttonHeight - groundInset),
-        width: buttonWidth, height: buttonHeight,
+        left, top, width, height,
         zIndex: object.zIndex,
         '--wp-play': playState,
       },
     },
     h('span', { style: srOnly }, label),
-    showLabel ? h('span', {
-      className: 'wp-actor-label',
-      style: { bottom: groundInset + actorHeight + 5 },
+    labelPosition ? h('span', {
+      className: 'wp-actor-label', 'aria-hidden': 'true',
+      style: {
+        top: labelPosition.top - top, left: labelPosition.left - left,
+        width: labelPosition.width, height: labelPosition.height,
+      },
     },
     h('span', { className: 'wp-actor-state', style: { background: statusColor } }),
     h('span', { className: 'wp-actor-label-text' }, name)) : null,
     h('span', {
       className: 'wp-actor-visual',
-      style: { bottom: groundInset, transform: 'scale(' + scale + ')' },
+      style: { bottom: 0, transform: 'scale(' + scale + ')' },
     }, h('span', {
       className: 'wp-actor-travel',
       'data-pose': pose || undefined,
+      'data-wait-badge': action === 'wait' && clip && clipRef.endsWith('.svg') ? 'true' : undefined,
       style: {
         animationName: poseAnimationName,
         animationDuration: POSE_MS + 'ms',
@@ -474,7 +468,12 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
         animationPlayState: playState,
       },
     }, clip
-      ? h('img', { className: 'wp-actor-art', src: clip, alt: '', draggable: false })
+      ? h('img', {
+        className: 'wp-actor-art', src: clip, alt: '', draggable: false,
+        width: STAGE_SPRITE.width, height: STAGE_SPRITE.height,
+        style: { left: -STAGE_SPRITE.width / 2, ...STAGE_SPRITE },
+        'data-motion': clipRef.endsWith('.svg') ? action : undefined,
+      })
       : h(FallbackFigure, { species, tone, action }))))))
     return h('div', { className: 'wp-world-item', 'data-object': object.key }, children)
   }
@@ -1324,6 +1323,7 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
     const plan = { seats: placements.seats ?? {}, standby: placements.standby ?? {} }
     const stageObjects = buildStageObjects(MANIFEST, plan, items, office.personas)
     const actorObjects = stageObjects.filter(object => object.kind === 'actor')
+    const labelPositions = placeStageLabels(actorObjects, selectedId, scale, SCENE_W * scale, stageHeight)
     const actorIndexById = new Map()
     const pushActorIndex = id => {
       if (typeof id !== 'string' || actorIndexById.has(id)) return
@@ -1361,6 +1361,12 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
     }, [focusedActorId, actorOrderKey])
     const worldElements = stageObjects.map(object => {
       if (object.kind === 'desk') {
+        const art = img(object.art)
+        if (art) return h('img', {
+          key: object.key, className: 'wp-stage-art wp-desk-art', 'data-wp-desk': object.seat.id,
+          src: art, alt: '', draggable: false, width: SCENE_W, height: SCENE_H,
+          style: { zIndex: object.zIndex },
+        })
         const owner = placements.seats?.[object.seat.id] ?? null
         return h(DeskNode, {
           key: object.key, seat: object.seat, occupied: Boolean(owner), zIndex: object.zIndex,
@@ -1369,6 +1375,7 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
       return h(ActorNode, {
         key: object.key, object, scale, t, select: selectAgent,
         selected: selectedId === object.item.agent?.id, onMotionDone: completeMotion,
+        labelPosition: labelPositions.get(object.agentId),
         visible: tab.visible, motion,
         rovingId: rovingActorId, actorIndex: actorIndexById.get(object.agentId) ?? 0,
         onActorFocus: handleActorFocus,

@@ -3,10 +3,14 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { projectPoint } from '../src/shared/iso.js'
 import {
-  STAGE_Z, actorAnchor, actorArtPath, actorDepth, buildStageObjects, depthZIndex, deskDepth, fitStageScale, travelPlan,
+  STAGE_SPRITE, STAGE_Z, actorAnchor, actorArtPath, actorDepth, actorStageBounds, buildStageObjects, depthZIndex, deskDepth,
+  fitStageScale, placeStageLabels, travelPlan,
 } from '../src/client/stage-model.js'
 
-const manifest = JSON.parse(readFileSync(new URL('../assets/manifest.json', import.meta.url), 'utf8'))
+const shipped = JSON.parse(readFileSync(new URL('../assets/manifest.json', import.meta.url), 'utf8'))
+const manifest = structuredClone(shipped)
+manifest.stage.art = { backdrop: null, foreground: null }
+for (const actor of Object.values(manifest.actors)) actor.art = null
 const act = action => ({ active: true, action, waiting: false, parallel: 1, since: 1, turnId: 1, ended: null })
 const item = id => ({ agent: { id, depth: id === 'root' ? 0 : 1 }, activity: act('think'), todos: null })
 const fullSeats = { main: 'root', sub1: 'a', sub2: 'b', sub3: 'c', sub4: 'd', sub5: 'e' }
@@ -48,6 +52,21 @@ test('a full backdrop art slot replaces fallback desk objects', () => {
   assert.equal(objects.length, 6)
   assert.equal(objects.every(object => object.kind === 'actor'), true)
   assert.equal(objects.some(object => object.key.startsWith('desk:')), false)
+})
+
+test('a painted desk stays between its seated actor and an actor passing in front', () => {
+  const art = structuredClone(manifest)
+  art.stage.art = { backdrop: 'stage/backdrop.svg', desks: { main: 'stage/desks/main.svg' } }
+  for (const plan of [fullSeats, { seats: fullSeats }]) {
+    const objects = buildStageObjects(art, plan, fullItems())
+    const desks = objects.filter(object => object.kind === 'desk')
+    assert.equal(desks.length, 1)
+    const [desk] = desks
+    assert.equal(desk.key, 'desk:main')
+    assert.equal(desk.art, 'stage/desks/main.svg')
+    assert.ok(desk.zIndex > objects.find(object => object.agentId === 'root').zIndex)
+    assert.ok(desk.zIndex < objects.find(object => object.agentId === 'c').zIndex)
+  }
 })
 
 test('travel plans are continuous screen-space vectors from the entrance', () => {
@@ -96,6 +115,46 @@ const standbySpecies = new Map([
   ['root', 'capybara'], ['a', 'owl'], ['b', 'owl'], ['c', 'fox'], ['d', 'frog'], ['e', 'duck'],
   ['f', 'frog'], ['g', 'beaver'], ['h', 'duck'],
 ])
+
+test('painted targets cover the face and feet without touching the diagonally adjacent row', () => {
+  const anchors = manifest.seats.map(seat => actorAnchor(seat, manifest.stage.projection))
+  for (const width of [276, 296, 336, 396, 536, 936, 960]) {
+    const scale = fitStageScale(width, manifest.stage.width)
+    const targets = anchors.map(anchor => actorStageBounds(anchor, scale))
+    for (const [i, bounds] of targets.entries()) {
+      const foot = anchors[i].y * scale
+      near(bounds.top + bounds.height, foot)
+      assert.ok(bounds.top <= foot - STAGE_SPRITE.height * scale * 0.83)
+      assert.ok(bounds.width >= 24 && bounds.height >= 24)
+    }
+    for (const [back, front] of [[0, 4], [1, 5]]) {
+      assert.ok(targets[back].top + targets[back].height <= targets[front].top)
+    }
+  }
+})
+
+test('waiting and selected labels stay inside the stage and outside other hit areas', () => {
+  const items = standbyItems()
+  items.get('b').activity.waiting = true
+  items.get('f').activity.waiting = true
+  items.get('h').activity.waiting = true
+  items.get('h').phase = 'promote'
+  const actors = buildStageObjects(manifest, standbyPlan, items, standbySpecies).filter(object => object.kind === 'actor')
+  const overlaps = (a, b) => a.left < b.left + b.width && a.left + a.width > b.left
+    && a.top < b.top + b.height && a.top + a.height > b.top
+  for (const width of [276, 336, 536, 936]) {
+    const scale = fitStageScale(width, manifest.stage.width)
+    const height = Math.round(manifest.stage.height * scale)
+    const labels = [...placeStageLabels(actors, 'root', scale, width, height)]
+    assert.deepEqual(labels.map(([id]) => id).sort(), ['b', 'f', 'root'])
+    for (const [id, label] of labels) {
+      assert.ok(label.left >= 0 && label.left + label.width <= width, id)
+      assert.ok(label.top >= 0 && label.top + label.height <= height, id)
+      assert.ok(actors.every(actor => !overlaps(label, actorStageBounds(actor.anchor, scale))), id)
+      assert.ok(labels.every(([otherId, other]) => id === otherId || !overlaps(label, other)), id)
+    }
+  }
+})
 
 test('z-index helpers keep world objects below foreground, chips and tooltips', () => {
   assert.deepEqual(STAGE_Z, { worldBase: 1, depthScale: 4, foreground: 94, chips: 96 })

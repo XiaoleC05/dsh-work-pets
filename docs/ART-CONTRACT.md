@@ -3,19 +3,13 @@
 适用版本：清单 v3（`assets/manifest.json`，`version: 3`，`style: "isometric-2.5d"`）。
 实现位置：`src/shared/iso.js`、`src/shared/scene.js`、`src/client/navigation.js`、`src/client/seat-plan.js`、`src/client/stage-model.js`、`src/client/client-runtime.js`、`scripts/check-assets.mjs`、`scripts/build-client.mjs`。
 
-本文定义渲染器读取的场景数据、寻路图与可选美术槽。客户端不使用像素雪碧图，也不使用 `image-rendering: pixelated` 或 `steps()` 帧动画。0.4.0 没有新增任何美术素材。
+本文定义渲染器读取的场景数据、寻路图与美术槽。0.5.0 使用矢量房间、桌面和角色。美术源文件位于 `scripts/art/`，可离线重建。
 
 ## 方向
 
 借鉴腾讯 Marvis（马维斯）公开体验中的等距 2.5D 办公室空间气质：45° 等距视角、暖色日光、圆角柔和材质、开放工位与茶室、运动区、休息区、入口。0.4.0 在入口内侧增加候场区，让超过六个工位容量的活跃智能体可见，并在工位空出时沿走廊晋升。只借鉴空间与交互方向；禁止复制或描摹 Marvis 的小黑马角色、红围脖造型、商标、界面截图、图标或任何第三方素材。角色与场景必须原创。
 
-当前仓库**不包含正式美术**：
-
-- `stage.art.backdrop`、`stage.art.foreground` 均为 `null`；
-- 六个物种的 `art` 均为 `null`；
-- 运行时使用代码生成的 2.5D 等距占位房间、占位桌子、候场区地毯与圆润黏土风占位角色。
-
-正式美术由外部按本契约交付，替换流程见文末。
+清单包含房间底图、透明前景、六张桌子和六物种各九张透明姿态图。清单可以省略美术槽，客户端为缺失的角色动作提供回退图形。
 
 ## 坐标与投影
 
@@ -46,7 +40,7 @@ depth = x + y
 | 候场位 2 | `(8.1, 8.8, 0)` | `(454.8, 436.2)` |
 | 候场位 3 | `(10.0, 8.75, 0)` | `(525.0, 469.5)` |
 
-运行时按容器宽度连续缩放整个逻辑舞台（最大 1 倍），不改变世界坐标或素材比例。窄栏时非等待/未选中的角色名字胶囊自动隐藏，完整名称仍在 `aria-label` 与 Tooltip 中。
+运行时按容器宽度连续缩放舞台，最大 1 倍。等待中和选中角色的名字标签优先放在无重叠的位置。完整名字也可由 Tooltip、名册和读屏读取。
 
 ## 渲染层序
 
@@ -62,9 +56,10 @@ depth = x + y
 
 提供 `stage.art.backdrop` 时：
 
-1. 背景图替换整个占位房间、分区地毯、分区标签、入口标签与占位桌子；角色仍按上述深度绘制。
-2. 正式背景必须自行画好六个工位桌面、三个候场位、候场区、设施与区域视觉区分；分区文字若需要保留，应画进背景或前景图。
-3. 如提供 `stage.art.foreground`，以 z-index 94 叠在角色之上，用于桌面板、显示器等遮挡；候场区前缘也可作为前景。
+1. 底图替换房间、分区地毯和入口。候场点、工位椅子和各个设施画在底图中。
+2. `stage.art.desks` 中的桌面和显示器参与世界深度排序。角色在桌后入座，经过桌前时可遮住桌面。仅提供整幅底图的旧清单仍可把桌子画在底图中。
+3. `stage.art.foreground` 以 z-index 94 叠在所有世界对象上方。正式前景为房间前缘。
+4. 正式底图以家具和色彩区分分区，无固定文字。界面和角色状态沿用宿主语言。
 
 ## 清单结构
 
@@ -89,7 +84,7 @@ depth = x + y
 | `wallHeight`, `slabHeight` | 正数 | 仅占位房间使用：墙高、地板厚度（世界格） |
 | `world` | `{columns, rows}` | 正整数，当前 12×10 |
 | `projection` | `{tileWidth, tileHeight, originX, originY, elevation}` | 等距投影参数；`tileWidth/tileHeight/elevation` 为正数 |
-| `art` | `{backdrop, foreground}` | 可选；每项为 `null` 或 `assets/` 下的相对路径 |
+| `art` | `{backdrop, foreground, desks}` | 可选。背景和前景为路径或 `null`。桌子为工位 ID 到路径的可选映射 |
 
 ### `zones`
 
@@ -178,30 +173,30 @@ depth = x + y
 
 所有路径都相对 `assets/`，使用 `/`，禁止绝对路径、反斜杠、`..`、查询串、URL scheme。扩展名白名单：`.webp`、`.png`、`.gif`、`.apng`、`.avif`、`.jpg`、`.jpeg`、`.svg`。
 
-### 背景与前景
+### 房间与桌面图层
 
 ```json
 "stage": {
   "art": {
-    "backdrop": "stage/backdrop.webp",
-    "foreground": "stage/foreground.webp"
+    "backdrop": "stage/backdrop.svg",
+    "foreground": "stage/foreground.svg",
+    "desks": { "main": "stage/desks/main.svg" }
   }
 }
 ```
 
 | 槽位 | 建议尺寸 | 内容 |
 |---|---|---|
-| `backdrop` | 960×560（2x 源图 1920×1120） | 完整静态场景：墙、地板、候场区、分区、六张桌子、茶室、运动区、休息区、绿植；**不含角色**。 |
-| `foreground` | 960×560（同背景透明 PNG/WebP） | 可选；需要盖在角色之上的桌面前挡板、显示器背面、候场区前缘等。 |
+| `backdrop` | 960×560 | 墙、地板、工位椅子、候场区、茶室、运动区、休息区和绿植。 |
+| `desks.<seatId>` | 960×560 透明 | 对应工位的桌面、桌腿、显示器和台面物品。支持 `main`、`sub1` 至 `sub5`。 |
+| `foreground` | 960×560 透明 | 位于所有桌子和角色上方的边缘，例如房间前沿。 |
 
 对齐要求：
 
-- 背景中的角色位置必须与 `seats[].cell`、`standby-1/2/3` 与 `entrance` 的投影锚点一致；桌子必须覆盖 `seats[].desk` 的投影区域。
-- 使用背景后，分区标签、占位桌子与占位房间全部消失，只剩背景、角色与可选前景；候场区与六个工位必须画进背景。
-- 若前景留空且背景已画桌子，角色会整体画在背景之上，不会自动被背景中的桌面遮挡。需要“坐在桌后”的遮挡效果时，把桌面/前挡板画进 `foreground`，或继续使用无背景的占位房间。
-- 前景图 z-index 94、分区标签 z-index 96；把需要压在最前面的细碎遮挡物放进前景即可。
+- 角色、候场位和入口按 `seats[].cell`、`standby-1/2/3` 和 `entrance` 的投影锚点对齐。桌子以 `seats[].desk` 的投影为基准。
+- 把需要随角色走动改变遮挡关系的物体画到对应桌子图层。整幅前景永久位于所有角色前方。
 
-### 角色动作帧
+### 角色姿态
 
 ```json
 "capybara": {
@@ -224,34 +219,37 @@ depth = x + y
 ```
 
 - 动作键只允许：`think`、`read`、`write`、`terminal`、`net`、`work`、`wait`、`cheer`、`fail`。
-- 每个物种、每个动作一个透明动画文件。推荐动画 WebP 或 APNG，12–24 fps、无缝循环、首尾姿势连续、无音频；不支持动画时可由浏览器当作静帧显示。
-- 逻辑展示框 86×110 舞台像素（位于角色脚底锚点上方、底边居中），`object-fit: contain`。建议 4x 源图 344×440，2x 为 172×220；保持抗锯齿，不要用像素画放大。
-- 画布底部居中为脚底，角色头顶预留名字胶囊空间；正式背景模式下角色整体叠在背景上，前景遮挡由 `foreground` 控制。
+- 每个物种、每个动作使用一张透明 SVG 姿态。客户端对持续状态施加对应的 CSS 动作。完成和失败沿用跳起与低落动作。
+- SVG 画布为 86×110，舞台展示框为 80×102，等比缩放，脚底位于底边中心。角色在前后排之间留出动作空间。位图可采用等比例的 172×220 或 344×440。
+- 点击区下沿与脚底对齐。窄屏触控时可使用值班名册中至少 44px 高的整行按钮进入详情。
+- 房间、桌子与角色共用投影。名字标签放在等待或选中角色附近的空处。
 - 入场/晋升/离场位移由 WAAPI 按路线关键帧控制；`cheer`/`fail` 只展示约 0.56 秒后自动转入离场。离场阶段使用 `work` 动作帧（标签显示“离场”）；其余阶段展示该角色真实活动对应的动作帧。
-- 缺某个动作的帧图时，该动作回退到内置占位角色；正式交付建议六个物种 × 九个动作全部补齐，避免混用画风。
+- 缺少某个角色动作时，客户端使用内置回退图形。
+- SVG 姿态随办公室页签隐藏而暂停，并遵从系统减少动态效果设置。替换素材时优先使用静态 SVG 或静态位图。动画位图由浏览器自行播放。
 - 候场和晋升期间动作不变（仍显示真实活动）；persona 决定动作帧目录，候场、晋升、离场、重入都不切换角色物种。
 
 ## 资源限制与校验
 
 - `assets/` 目录下除 `manifest.json` 外，每个文件都必须被清单引用；不允许遗留未引用素材。
 - `assets/` 总计不超过 3 MiB（3,145,728 字节，含 `manifest.json`）。
-- 校验只检查结构、路径、存在性、扩展名、引用完整性与总大小，不解析图片像素尺寸；尺寸和画风由 CI 之外的视觉走查确认。
+- 资源校验检查结构、路径、引用和总大小。浏览器回归解码正式素材，检查尺寸、舞台贴合、遮挡、页签暂停与减少动态效果。
 - 构建把被引用素材以内联 data URL 写进 `client.js`。新增素材后必须重新构建并提交生成的 `client.js`。
 
 ## 替换步骤
 
-1. 按上述尺寸制作背景、前景与角色动画，放入 `assets/` 下对应子目录；背景需包含候场区与全部工位。
-2. 只在 `assets/manifest.json` 中填写 `stage.art` 与 `actors.<species>.art.clips`；不要修改 `navigation`、状态、座位调度或会话逻辑来适配美术。
-3. 先校验，再重建客户端：
+1. 修改 `scripts/art/` 的矢量源文件。保持投影、工位、候场锚点和走廊图一致。
+2. 调整 `stage.art` 或 `actors.<species>.art.clips` 可更换路径。生成器重建仓库自带的 SVG。自定义位图可直接替换清单引用。
+3. 重新生成素材并验证客户端。
 
 ```powershell
-npm.cmd run build:assets
-npm.cmd run build:client
+npm.cmd run art:generate
+npm.cmd run art:check
+npm.cmd run build
 npm.cmd test
-node scripts/local-browser-regression.mjs
+node scripts/local-browser-regression.mjs --require --no-screenshots
 ```
 
-4. 在 DSH 右栏或本地预览确认：六个工位与三个候场位角色与背景对齐、晋升与离场沿走廊移动、桌子前后遮挡正确、前景 z-index 94 与分区标签 96 的层级正确、等待提示位于角色上方、Tooltip 与详情卡不遮挡操作、窄栏无横向溢出。
+4. 在 DSH 右栏打开「办公室」。检查角色入座、候场和离场时的图层。缩窄右栏，检查等待提示、Tooltip、详情卡和名册。
 5. 更新 `docs/ART-LICENSE.md`，记录新增素材的来源与许可。
 
 ## 状态与动作
@@ -287,4 +285,5 @@ node scripts/local-browser-regression.mjs
 - `src/client/office-store.js`：真实快照 + `placements/personas` 纯函数调度。
 - `scripts/check-assets.mjs`：只读资源校验。
 - `scripts/build-client.mjs`：清单校验、素材内联与客户端打包。
+- `scripts/generate-art.mjs`：从矢量源文件重建 62 个运行素材和插件预览。
 - `scripts/local-browser-regression.mjs`：可选的本地真实 React 19 冒烟脚本。

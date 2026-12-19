@@ -21,9 +21,9 @@ test('the shipped manifest is a valid v3 isometric 2.5D layout', () => {
   assert.equal(manifest.seats.every(seat => Math.abs(seat.cell.x - (seat.desk.x + seat.desk.width / 2)) < 1e-9), true)
   assert.ok(manifest.zones.length >= 5)
   assert.equal(manifest.zones.some(zone => zone.kind === 'standby'), true)
-  assert.equal(manifest.stage.art.backdrop, null)
-  assert.equal(manifest.stage.art.foreground, null)
-  assert.equal(manifest.actors[manifest.seats[0].species].art, null)
+  assert.equal(manifest.stage.art.backdrop, 'stage/backdrop.svg')
+  assert.equal(manifest.stage.art.foreground, 'stage/foreground.svg')
+  assert.equal(Object.keys(manifest.stage.art.desks).length, 6)
   assert.deepEqual(ACTION_NAMES, ['think', 'read', 'write', 'terminal', 'net', 'work', 'wait', 'cheer', 'fail'])
 })
 
@@ -106,7 +106,8 @@ test('actor tones, clip action names and asset paths are validated', () => {
 
 test('collectArtEntries lists slots in order and deduplicates paths for inlining', () => {
   const art = copy()
-  art.stage.art = { backdrop: 'stage/backdrop.webp', foreground: 'stage/foreground.webp' }
+  art.stage.art = { backdrop: 'stage/backdrop.webp', foreground: 'stage/foreground.webp', desks: { main: 'stage/main.webp' } }
+  for (const actor of Object.values(art.actors)) actor.art = null
   art.actors.capybara.art = {
     clips: { think: 'actors/capybara/think.webp', wait: 'actors/shared.webp' },
   }
@@ -114,17 +115,30 @@ test('collectArtEntries lists slots in order and deduplicates paths for inlining
   assert.deepEqual(collectArtEntries(art).map(entry => [entry.role, entry.owner, entry.action ?? null, entry.path]), [
     ['backdrop', 'stage', null, 'stage/backdrop.webp'],
     ['foreground', 'stage', null, 'stage/foreground.webp'],
+    ['desk', 'desk:main', null, 'stage/main.webp'],
     ['clip', 'actor:capybara', 'think', 'actors/capybara/think.webp'],
     ['clip', 'actor:capybara', 'wait', 'actors/shared.webp'],
     ['clip', 'actor:owl', 'read', 'actors/shared.webp'],
     ['clip', 'actor:owl', 'wait', 'actors/owl-wait.gif'],
   ])
   assert.deepEqual(collectAssetRefs(art), [
-    'stage/backdrop.webp', 'stage/foreground.webp', 'actors/capybara/think.webp',
+    'stage/backdrop.webp', 'stage/foreground.webp', 'stage/main.webp', 'actors/capybara/think.webp',
     'actors/shared.webp', 'actors/owl-wait.gif',
   ])
   assert.deepEqual(validateManifest(art), { ok: true, errors: [] })
-  assert.deepEqual(collectAssetRefs(manifest), [])
+  art.stage.art = { backdrop: null, foreground: null }
+  for (const actor of Object.values(art.actors)) actor.art = null
+  assert.deepEqual(collectAssetRefs(art), [])
+  assert.equal(validateManifest(art).ok, true)
+})
+
+test('a painted desk must name a canonical seat and a safe asset path', () => {
+  const art = copy()
+  art.stage.art.desks = { imaginary: 'stage/main.svg', sub1: '../outside.svg' }
+  assert.match(errorsOf(art), /stage\.art\.desks: unexpected field imaginary/)
+  assert.match(errorsOf(art), /stage\.art\.desks\.sub1: unsafe asset path/)
+  art.stage.art.desks = ['stage/main.svg']
+  assert.match(errorsOf(art), /stage\.art\.desks: not an object/)
 })
 
 test('shipped v3 navigation has 22 nodes, 21 edges and aligned entrance/desk anchors', () => {
