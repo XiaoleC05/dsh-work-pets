@@ -4,7 +4,7 @@
 
 | 产物 | 可编辑来源 | 内容 |
 |---|---|---|
-| `assets/stage/` | `scripts/art/stage.mjs` | 背景、透明前景和六个工位桌面。沿用既有投影和家具布局 |
+| `assets/stage/` | `scripts/art/stage.mjs`、`scripts/art/studio-fixtures.mjs`、`scripts/art/studio-kit.mjs` | 正视房间、家具、透明前景和六个工位 |
 | `assets/actors/` | `scripts/art/actors.mjs` | 水豚、猫头鹰、河狸、狐狸、青蛙、小鸭各九个动作 |
 | `docs/preview.svg` | `scripts/art/preview.mjs` | 使用上述素材和虚构工位分配组合的无文字预览 |
 | `icon.svg` | `icon.svg` | 水豚和桌面图标，独立矢量绘制 |

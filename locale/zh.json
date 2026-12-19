@@ -1,14 +1,17 @@
 {
   "meta": {
     "title": "动物办公室",
-    "description": "点击会话标题栏的门图标，打开右栏的「办公室」。六种动物在六个工位和三个候场位展示智能体的真实状态。用值班名册查找等待你处理的智能体或打开详情。",
+    "description": "点击会话标题栏的门图标打开动物办公室。六个工位、三个候场位和值班名册显示智能体的真实状态。展开办公室后，可并排查看场景和值班台。",
     "detail": "docs/DETAIL.zh.md"
   },
   "doorOpen": "打开办公室",
   "doorClose": "关闭办公室",
   "tabTitle": "办公室",
+  "officeExpand": "展开办公室",
+  "roomOccupancy": "{seated}/6 个工位在用 · {standby}/3 位候场",
+  "roomQueue": "{count} 位候补",
   "tabGuideTitle": "动物办公室",
-  "tabGuideDesc": "把你的智能体放进 2.5D 等距办公室，工位、流转和提醒都由真实状态驱动。",
+  "tabGuideDesc": "查看智能体入座、候场和等待提醒。展开办公室可同时查看舞台和值班台。",
   "zone_office": "办公区",
   "zone_tea": "茶室",
   "zone_fitness": "运动区",
@@ -97,7 +100,7 @@
   "rosterReset": "查看全部在岗智能体",
   "activityTitle": "近期动态",
   "activityHint": "仅记录打开办公室后的入座、等待与结果，关闭后清空。",
-  "activityEmpty": "打开办公室后的入座、等待与结果会显示在这里。",
+  "activityEmpty": "暂无新动态。",
   "activityClear": "清空动态",
   "activityShowAll": "显示全部 {count} 条",
   "activityShowLess": "收起",

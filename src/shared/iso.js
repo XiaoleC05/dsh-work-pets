@@ -1,5 +1,5 @@
 /**
- * 等距 2.5D 投影：世界坐标以格为单位，x/y 在地面，z 向上。
+ * 2.5D 投影。世界坐标以格为单位，x/y 在地面，z 向上。
  * 返回逻辑屏幕坐标（未乘响应式缩放）；depth 越大越靠近镜头。
  */
 export function projectPoint(point, projection) {
@@ -12,11 +12,19 @@ export function projectPoint(point, projection) {
   const originX = Number.isFinite(p.originX) ? p.originX : 0
   const originY = Number.isFinite(p.originY) ? p.originY : 0
   const elevation = Number.isFinite(p.elevation) ? p.elevation : 0
+  if (p.mode === 'front') return {
+    x: originX + x * tileWidth, y: originY + y * tileHeight - z * elevation, depth: y,
+  }
   return {
     x: originX + (x - y) * (tileWidth / 2),
     y: originY + (x + y) * (tileHeight / 2) - z * elevation,
     depth: x + y,
   }
+}
+
+export function groundDepthFromY(y, projection) {
+  const rowHeight = projection.mode === 'front' ? projection.tileHeight : projection.tileHeight / 2
+  return (y - projection.originY) / rowHeight
 }
 
 /**

@@ -3,8 +3,8 @@ import { currentWorkspace, recentWorkspaceSessions } from './session-panel.js'
 import { childAddress } from './agent-tree.js'
 import { createOfficeStore, mergeCompletionNotices, pruneCompletionNotices, shouldOfferSessionJump, shouldShowCompletionNotice } from './office-store.js'
 import { createTooltip } from './tooltip.js'
-import { polygonPoints, projectPoint, projectRect } from '../shared/iso.js'
-import { STAGE_SPRITE, actorArtPath, actorStageBounds, buildStageObjects, depthZIndex, fitStageScale, placeStageLabels } from './stage-model.js'
+import { groundDepthFromY, polygonPoints, projectPoint, projectRect } from '../shared/iso.js'
+import { STAGE_SPRITE, actorArtPath, actorStageBounds, buildStageObjects, compactTouchPads, depthZIndex, fitStageScale, placeStageLabels } from './stage-model.js'
 import { compileNavigation, planTravel, routeKeyframes, routePointAt } from './navigation.js'
 import { createDetailComponents } from './detail-card.js'
 import { formatDuration } from './constants.js'
@@ -300,6 +300,11 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
       route, moving, leaving, scale, durationMs: route?.durationMs ?? 0,
     }
     const poseAnimationName = pose === 'cheer' ? 'wp-cheer' : pose === 'fail' ? 'wp-fail' : 'none'
+    const nameplate = labelPosition?.kind
+    const nameplateContent = () => [
+      h('span', { key: 'dot', className: 'wp-actor-state', style: nameplate ? undefined : { background: statusColor } }),
+      h('span', { key: 'name', className: 'wp-actor-label-text' }, name),
+    ]
 
     React.useEffect(() => {
       if (!moving || motion.reduced) return undefined
@@ -330,7 +335,7 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
           const progress = animation.effect?.getComputedTiming?.().progress
           const point = routePointAt(currentRoute, progress == null ? 0 : progress)
           if (!point) return
-          const depth = (point.y - PROJECTION.originY) / (PROJECTION.tileHeight / 2) + 0.02
+          const depth = groundDepthFromY(point.y, PROJECTION) + 0.02
           el.style.zIndex = String(depthZIndex(depth))
         } catch { /* synthetic animation */ }
       }
@@ -426,7 +431,7 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
     const children = []
     children.push(h(OfficeTooltip, {
       key: 'button', label, side: 'top', align: 'center', delayMs: 250, maxWidth: 260,
-      disabled: moving,
+      disabled: moving || !visible,
     }, h('button', {
       ref: buttonRef,
       className: 'wp-actor-button', type: 'button',
@@ -446,13 +451,12 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
     h('span', { style: srOnly }, label),
     labelPosition ? h('span', {
       className: 'wp-actor-label', 'aria-hidden': 'true',
+      'data-nameplate-hit': nameplate || undefined,
       style: {
         top: labelPosition.top - top, left: labelPosition.left - left,
         width: labelPosition.width, height: labelPosition.height,
       },
-    },
-    h('span', { className: 'wp-actor-state', style: { background: statusColor } }),
-    h('span', { className: 'wp-actor-label-text' }, name)) : null,
+    }, ...(nameplate ? [] : nameplateContent())) : null,
     h('span', {
       className: 'wp-actor-visual',
       style: { bottom: 0, transform: 'scale(' + scale + ')' },
@@ -475,6 +479,17 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
         'data-motion': clipRef.endsWith('.svg') ? action : undefined,
       })
       : h(FallbackFigure, { species, tone, action }))))))
+    // The pad sits behind every real button, badge and nameplate.
+    if (props.touchPad && visible) children.push(h('span', {
+      key: 'touch', className: 'wp-touch-pad', 'aria-hidden': 'true', style: props.touchPad,
+      onClick: () => buttonRef.current?.click(),
+    }))
+    // Paint above the desk while the actor button owns both hit areas.
+    if (nameplate) children.push(h('span', {
+      key: 'nameplate', className: 'wp-actor-nameplate', 'aria-hidden': 'true',
+      'data-waiting': activity.waiting ? 'true' : undefined,
+      style: { left: labelPosition.left, top: labelPosition.top, width: labelPosition.width, height: labelPosition.height },
+    }, ...nameplateContent()))
     return h('div', { className: 'wp-world-item', 'data-object': object.key }, children)
   }
 
@@ -952,7 +967,10 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
   }
 
   function OfficeScene(props) {
-    const { sessionId, sessions, sessionStatus, workspaces, uiWorkspace, t, tab, shortcutsCatalog } = props
+    const {
+      sessionId, sessions, sessionStatus, workspaces, uiWorkspace, t, tab, shortcutsCatalog,
+      enterFullscreen,
+    } = props
     const [scale, setScale] = React.useState(1)
     const [selectedId, setSelectedId] = React.useState(null)
     const [focusedActorId, setFocusedActorId] = React.useState(null)
@@ -1323,7 +1341,8 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
     const plan = { seats: placements.seats ?? {}, standby: placements.standby ?? {} }
     const stageObjects = buildStageObjects(MANIFEST, plan, items, office.personas)
     const actorObjects = stageObjects.filter(object => object.kind === 'actor')
-    const labelPositions = placeStageLabels(actorObjects, selectedId, scale, SCENE_W * scale, stageHeight)
+    const labelPositions = placeStageLabels(actorObjects, selectedId, scale, SCENE_W * scale, stageHeight, PROJECTION)
+    const touchPads = PROJECTION.mode === 'front' ? compactTouchPads(actorObjects, scale) : null
     const actorIndexById = new Map()
     const pushActorIndex = id => {
       if (typeof id !== 'string' || actorIndexById.has(id)) return
@@ -1360,6 +1379,22 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
       }
     }, [focusedActorId, actorOrderKey])
     const worldElements = stageObjects.map(object => {
+      if (object.kind === 'chair') {
+        const art = img(object.art)
+        if (!art) return null
+        // 椅子图层画在画布左上角，外层盒子按座位定位并只露出画布左上角的椅子区域。
+        return h('div', {
+          key: object.key, className: 'wp-chair', 'data-wp-chair': object.seat.id, 'aria-hidden': 'true',
+          style: {
+            left: object.left * scale, top: object.top * scale,
+            width: object.width * scale, height: object.height * scale,
+            zIndex: object.zIndex,
+          },
+        }, h('img', {
+          className: 'wp-chair-art', src: art, alt: '', draggable: false, width: SCENE_W, height: SCENE_H,
+          style: { left: 0, top: 0, width: SCENE_W * scale, height: SCENE_H * scale },
+        }))
+      }
       if (object.kind === 'desk') {
         const art = img(object.art)
         if (art) return h('img', {
@@ -1376,6 +1411,7 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
         key: object.key, object, scale, t, select: selectAgent,
         selected: selectedId === object.item.agent?.id, onMotionDone: completeMotion,
         labelPosition: labelPositions.get(object.agentId),
+        touchPad: touchPads?.get(object.agentId),
         visible: tab.visible, motion,
         rovingId: rovingActorId, actorIndex: actorIndexById.get(object.agentId) ?? 0,
         onActorFocus: handleActorFocus,
@@ -1386,6 +1422,7 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
     const artForeground = STAGE.art?.foreground ?? null
     const hasBackdrop = Boolean(artBackdrop)
     const showZoneChips = !hasBackdrop && scale >= 0.5
+    const isFrontOffice = MANIFEST.style === 'front-2.5d'
     const backdropSrc = img(artBackdrop)
     const foregroundSrc = img(artForeground)
     const zoneChips = showZoneChips
@@ -1407,6 +1444,17 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
       style: { left: entrancePoint.x * scale, top: entrancePoint.y * scale + 14 },
     }, h('span', { className: 'wp-zone-dot', style: { background: ZONE_TONES.entrance.stroke } }),
     t('zone_entrance')) : null
+    const signedZones = isFrontOffice && hasBackdrop
+      ? ZONES.filter(zone => zone.kind !== 'office' && zone.labelAt) : []
+    const roomSigns = scale >= 0.46
+      ? signedZones.map(zone => {
+        const point = stagePoint(zone.labelAt.x, zone.labelAt.y, 0)
+        return h('span', {
+          key: 'sign:' + zone.id, className: 'wp-room-sign', 'data-zone': zone.id,
+          style: { left: point.x * scale, top: point.y * scale, fontSize: Math.max(9, Math.min(13, 13 * scale)) },
+        }, t(zone.labelKey))
+      })
+      : []
 
     const waiting = Array.from(office.busy.values()).filter(item => item.activity.waiting)
     const visibleWaiting = waiting.slice(0, 3)
@@ -1424,26 +1472,22 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
     }
     const waitingNotice = waiting.length
       ? h('section', {
-        key: 'waiting', 'aria-label': t('waitingAgents'),
-        style: {
-          display: 'flex', flexDirection: 'column', gap: 6, margin: '0 auto 8px',
-          maxWidth: 620, padding: 10, borderRadius: 8,
-          border: '1px solid var(--dsw-alias-state-warn-primary)',
-          background: 'var(--dsw-alias-bg-layer-2)',
-        },
+        key: 'waiting', className: 'wp-office-waiting', 'aria-label': t('waitingAgents'),
       },
       h('div', { style: { fontWeight: 600, color: 'var(--dsw-alias-state-warn-primary)' } },
         t('waitingAgents')),
       ...visibleWaiting.map(item => {
+        const name = agentName(item.agent, t)
         const waitKind = waitKindText(item.activity, t)
         return h('div', {
-          key: item.agent.id, style: { display: 'flex', alignItems: 'center', gap: 8 },
+          key: item.agent.id, className: 'wp-office-waiting-row',
         },
-        h('span', {
-          style: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' },
-        }, t('attentionAgent', { name: agentName(item.agent, t) }) + (waitKind ? ' · ' + waitKind : '')),
+        h('span', { className: 'wp-office-waiting-agent' },
+          h('strong', null, name),
+          waitKind ? h('span', null, waitKind) : null),
         shouldOfferSessionJump(item.agent) ? h('button', {
           type: 'button', className: 'wp-session-button',
+          'aria-label': t('openSession') + ' · ' + name,
           onClick: () => openAgentSession(item.agent), style: notificationButtonStyle,
         }, t('openSession')) : null)
       }),
@@ -1459,7 +1503,7 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
       return h('div', {
         key: notice.key, role: 'status', 'aria-live': 'polite',
         style: {
-          display: 'flex', alignItems: 'center', gap: 8, margin: '0 auto 6px',
+          display: 'flex', alignItems: 'center', gap: 8,
           maxWidth: 620, padding: '8px 10px', borderRadius: 8,
           border: '1px solid var(--dsw-alias-border-l2)',
           background: 'var(--dsw-alias-bg-layer-2)', color: 'var(--dsw-alias-label-primary)',
@@ -1503,26 +1547,44 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
       onGoto: gotoAddress ? () => uiWorkspace.openSession(gotoAddress) : undefined,
     }) : null
 
+    const seatCount = Object.values(placements.seats ?? {}).filter(Boolean).length
+    const standbyCount = Array.isArray(placements.standbyOrder) ? placements.standbyOrder.length : 0
+    const queueCount = placements.overflow?.length ?? 0
+    const showFullscreen = typeof enterFullscreen === 'function'
     return h('div', {
       ref: sceneRef, className: 'wp-office-scene', role: 'group', 'aria-label': t('tabTitle'), tabIndex: -1,
       onKeyDownCapture: onHelpEscapeCapture, onKeyDown: onRootKeyDown,
-      style: { width: '100%', height: '100%', overflow: 'auto', padding: '8px 12px', boxSizing: 'border-box' },
     },
     h(OfficeStyles, { key: 'styles' }),
-    h('div', { key: 'console-head', className: 'wp-office-console-head' },
-      h(DutyBar, { summary, loading: office.loading, error: office.error, t }),
-      h(ShortcutHelpButton, {
-        open: helpOpen, onToggle: toggleHelp, t, tooltip: OfficeTooltip,
-        panelId: SHORTCUT_HELP_PANEL_ID, buttonRef: helpButtonRef,
-      })),
+    h('header', { className: 'wp-office-titlebar' },
+      h('div', { className: 'wp-office-heading' },
+        h('h1', null, t('tabGuideTitle')),
+        h('p', null, t('roomOccupancy', { seated: seatCount, standby: standbyCount }),
+          queueCount > 0 ? h('span', { className: 'wp-room-queue' }, ' · ', t('roomQueue', { count: queueCount })) : null)),
+      h('div', { className: 'wp-office-actions' },
+        showFullscreen ? h('button', {
+          type: 'button', className: 'wp-office-expand wp-session-button', onClick: enterFullscreen,
+        }, h('svg', { width: 15, height: 15, viewBox: '0 0 16 16', 'aria-hidden': 'true' },
+          h('path', {
+            d: 'M6 2H2v4m8-4h4v4M2 10v4h4m8-4v4h-4', fill: 'none',
+            stroke: 'currentColor', strokeWidth: 1.45, strokeLinecap: 'round', strokeLinejoin: 'round',
+          })), t('officeExpand')) : null,
+        h(ShortcutHelpButton, {
+          open: helpOpen, onToggle: toggleHelp, t, tooltip: OfficeTooltip,
+          panelId: SHORTCUT_HELP_PANEL_ID, buttonRef: helpButtonRef,
+        }))),
     helpOpen ? h(ShortcutHelpPanel, {
       key: 'shortcut-help', t, onClose: closeHelp, panelRef: helpPanelRef, id: SHORTCUT_HELP_PANEL_ID,
       shortcutKeys,
     }) : null,
-    h(React.Fragment, { key: 'notices' }, waitingNotice, ...completionNoticeElements),
-    h('div', { key: 'stage', style: { width: '100%', maxWidth: SCENE_W, margin: '0 auto' } },
+    h('div', { className: 'wp-office-layout' },
+    h('div', {
+      key: 'stage', className: 'wp-office-room',
+      style: { '--wp-room-width': SCENE_W + 'px', '--wp-room-ratio': SCENE_W + ' / ' + SCENE_H },
+    },
       h('div', {
-        ref: stageHostRef, className: 'wp-stage-host', style: { height: stageHeight },
+        ref: stageHostRef, className: 'wp-stage-host', 'data-room': isFrontOffice ? 'front' : 'isometric',
+        'data-scale': scale,
         onKeyDown: onStageKeyDown,
       },
         h('div', { className: 'wp-stage-frame', 'aria-hidden': 'true' },
@@ -1533,26 +1595,40 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
           ...zoneChips,
           entranceChip,
           ...worldElements,
-          foregroundSrc ? h('img', { className: 'wp-stage-foreground', src: foregroundSrc, alt: '', draggable: false }) : null))),
+          ...roomSigns,
+          foregroundSrc ? h('img', { className: 'wp-stage-foreground', src: foregroundSrc, alt: '', draggable: false }) : null)),
+      scale < 0.46 && signedZones.length > 0
+        ? h('div', { className: 'wp-room-key' }, ...signedZones.map(zone =>
+          h('span', { key: zone.id }, t(zone.labelKey)))) : null),
+    h('aside', { className: 'wp-duty-column', 'aria-label': t('dutyTitle') },
+    h('div', { key: 'console-head', className: 'wp-office-console-head' },
+      h('h2', null, t('dutyTitle')),
+      h(DutyBar, { summary, loading: office.loading, error: office.error, t })),
+    waitingNotice || completionNoticeElements.length
+      ? h('div', { className: 'wp-office-notices' }, waitingNotice, ...completionNoticeElements)
+      : null,
+    detail,
+    h(ActivityFeed, {
+      key: 'activity:' + rootId, entries: activityLog.entries, t,
+      onClear: () => setActivityLog(prev => clearActivityEntries(prev)),
+    }),
     h(DutyRoster, {
       key: 'roster', rootId, rows: rosterRows, selectedId,
       loading: office.loading, error: office.error,
       nameOf: row => agentName(row.agent, t), t, onSelect: selectAgent,
       searchInputRef, detailId: DETAIL_ID,
     }),
-    detail,
-    h(ActivityFeed, {
-      key: 'activity:' + rootId, entries: activityLog.entries, t,
-      onClear: () => setActivityLog(prev => clearActivityEntries(prev)),
-    }),
     h(OfficeSessionControls, {
       key: 'sessions', currentSessionId: rootId, sessions, sessionStatus, workspaces, uiWorkspace, t,
-    }))
+    }))))
   }
 
   function OfficeTab(props) {
-    const { tab } = props.useTabInfo()
-    return h(OfficeScene, { ...props, tab })
+    const { tab, panel, sidebar } = props.useTabInfo()
+    const enterFullscreen = !panel?.isFloating && !sidebar?.isFullscreen && !sidebar?.fullscreen
+      && typeof props.sidebarRight?.enterFullscreen === 'function' && !props.sidebarRight.isFullscreen?.()
+      ? () => props.sidebarRight.enterFullscreen() : null
+    return h(OfficeScene, { ...props, tab, enterFullscreen })
   }
 
   function DoorButtonSlot(props) {
@@ -1612,6 +1688,7 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
         inject: sessionId => ({
           sessionId: String(sessionId), sessions: ctx.sessions, workspaces: ctx.workspaces,
           sessionStatus: ctx.uiSession.sessionStatus, uiWorkspace: ctx.uiWorkspace,
+          sidebarRight: ctx.sidebarRight,
           shortcutsCatalog: ctx.shortcuts && ctx.shortcuts.catalog ? ctx.shortcuts.catalog : null,
         }),
       }, OfficeTab)), 'work-pets:tab-body')

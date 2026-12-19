@@ -28,6 +28,15 @@ export const REACT_CHUNK_FILES = Object.freeze([
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const DEFAULT_TIMEOUT_MS = 8000
 const PANE_WIDTHS = [300, 320, 360, 420, 560, 960, 1000]
+const PREVIEW_WIDTH = 1280
+const THEME_CSS = `
+html{color-scheme:light;--dsw-alias-bg-layer-1:#faf9f7;--dsw-alias-bg-layer-2:#fff;--dsw-alias-bg-layer-3:#f4f1ed;--dsw-alias-label-primary:#282725;--dsw-alias-label-secondary:#5b5650;--dsw-alias-label-tertiary:#6f685f;--dsw-alias-label-primary-inverted:#fff;--dsw-alias-border-l2:#ded9d0;--dsw-alias-interactive-bg-hover:#eee9e1;--dsw-alias-button-primary-fill:#3c544e;--dsw-alias-state-business-primary:#326463;--dsw-alias-state-warn-primary:#884821;--dsw-alias-state-error-primary:#9b3a36;--dsw-alias-state-success-primary:#3c6554}
+html[data-fixture-theme="dark"]{color-scheme:dark;--dsw-alias-bg-layer-1:#1c1f20;--dsw-alias-bg-layer-2:#25292a;--dsw-alias-bg-layer-3:#2b3030;--dsw-alias-label-primary:#f5f0e9;--dsw-alias-label-secondary:#cac1b6;--dsw-alias-label-tertiary:#ada49a;--dsw-alias-label-primary-inverted:#17211e;--dsw-alias-border-l2:#3e4543;--dsw-alias-interactive-bg-hover:#343a38;--dsw-alias-button-primary-fill:#b1cbba;--dsw-alias-state-business-primary:#a6c6b6;--dsw-alias-state-warn-primary:#e9b77f;--dsw-alias-state-error-primary:#eba398;--dsw-alias-state-success-primary:#9fc6aa}
+html{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+body{margin:0}
+html{--dsw-radius-sm:5px;--dsw-alias-tooltip-bg:var(--dsw-alias-label-primary);--dsw-alias-tooltip-label:var(--dsw-alias-bg-layer-1);--ds-ease-in-out:ease-in-out}
+#root{margin:0 auto;max-width:100%;height:100vh}
+`
 const POSE_TIMES = [0, 0.28, 0.5, 0.75]
 const ACTOR_POINTS = [
   [0.5, 0.17], [0.5, 0.28], [0.5, 0.43], [0.5, 0.5], [0.28, 0.55], [0.72, 0.55],
@@ -325,6 +334,7 @@ export function summarizeSmoke(observed = {}) {
   }
   const initial = observed.initial ?? {}
   const art = observed.art ?? {}
+  const layout = observed.layout ?? {}
   const detail = observed.detail ?? {}
   const closeDetail = observed.closeDetail ?? {}
   const roster = observed.roster ?? {}
@@ -340,6 +350,7 @@ export function summarizeSmoke(observed = {}) {
   eq('initial backdrop SVG renders', initial.backdrop, 1)
   eq('initial stage has 9 actors (root + 5 seated + 3 standby)', initial.actors, 9)
   eq('initial stage has 6 desks', initial.desks, 6)
+  eq('initial stage has 6 chairs', initial.chairs, 6)
   eq('initial DutyBar waiting count', initial.duty?.waiting, 2)
   eq('initial DutyBar working count', initial.duty?.working, 8)
   eq('initial DutyBar recent count', initial.duty?.recent, 0)
@@ -354,11 +365,12 @@ export function summarizeSmoke(observed = {}) {
   check('shortcut command registered with host shortcuts service', initial.shortcutCommandId === 'workPets.focusRoster', `id=${JSON.stringify(initial.shortcutCommandId)}`)
   check('workspace data reached the session controls', initial.startButton === true && initial.workspaceTitleVisible === true, `startButton=${JSON.stringify(initial.startButton)} titleVisible=${JSON.stringify(initial.workspaceTitleVisible)}`)
   eq('motion preference starts as no-preference', initial.reducedAtStart, false)
-  eq('all 62 inlined production SVGs decode', art.decoded, 62)
+  eq('all 63 inlined production SVGs decode', art.decoded, 63)
   eq('plugin icon decodes at 36×36', art.icon, true)
   eq('plugin details preview decodes at 640×300', art.preview, true)
   eq('all nine actors use the painted sprites', art.actors, 9)
   eq('foreground and six desk sprites use the stage canvas', art.layersAligned, true)
+  eq('six chairs render inside the room with their art anchored at the box origin', art.chairsAnchored, true)
   eq('room keeps its aspect ratio across sidebar widths from 300px to 1000px', art.responsive, true)
   eq('all motion samples were hit-tested', art.sampleCount, PANE_WIDTHS.length * 9 * ACTOR_POINTS.length * POSE_TIMES.length)
   check('each painted actor is reachable by pointer at all tested widths', art.pointerBlocked?.length === 0,
@@ -367,14 +379,37 @@ export function summarizeSmoke(observed = {}) {
     'missing or misdirected labels: ' + JSON.stringify(art.labelsWrong))
   eq('body and foot clicks open the intended detail card', art.actorClicks, PANE_WIDTHS.length * 9 * 2)
   eq('waiting label clicks open the intended detail card', art.labelClicks, PANE_WIDTHS.length * 2)
+  eq('all nine wide desk nameplates and standby names open the intended detail cards', art.nameplateClicks, 9)
   eq('waiting badge clicks open the intended detail card', art.badgeClicks, PANE_WIDTHS.length * 2)
   eq('coarse-pointer users have 44px roster targets', art.touchRoster, true)
+  check('compact touch areas cover 44px and never intercept a neighbour', art.touchZones === true,
+    JSON.stringify(art.blockedTouchPoints ?? []))
+  eq('touching the margins of the compact actors opens the right detail', art.touchClicks, 18)
+  eq('office uses one column at 360 and 768 CSS pixels', layout.stacked, true)
+  eq('office and duty console align side by side at 1280 CSS pixels', layout.sideBySide, true)
+  eq('facility and standby signs are readable in the wide room', layout.zoneSigns, 'tea,fitness,rest,standby')
+  eq('wide desk plates grow from one waiting desk to all six occupied desks', layout.deskNameplates, '1,6,6')
+  eq('painted nameplates cover their own click targets', layout.nameplatesAligned, true)
+  eq('wide roster stays compact with the activity heading visible', layout.activityInView, true)
+  eq('narrow pane shows recent activity before the roster', layout.compactActivity, true)
+  eq('narrow pane identifies all four areas', layout.compactZones, true)
+  eq('header accounts for the extra queued agent', layout.queueShown, true)
+  eq('all three standby animals have named plates', layout.standbyPlates, 'foxtrot,golf,hotel')
+  check('increasing pane width never shrinks the room', layout.roomSizes?.length > 5
+    && layout.roomSizes.every((size, i, sizes) => !i || size[1] >= sizes[i - 1][1] - 1), JSON.stringify(layout.roomSizes))
+  eq('focus tooltip is anchored after Escape and pane resize', layout.tooltipFollows, true)
+  eq('scrolling the anchor out of view clears its tooltip', layout.tooltipWithdraws, true)
+  eq('keyboard can scroll to the last roster entry', layout.rosterEndReachable, true)
+  eq('viewport has no horizontal overflow at 360, 768 and 1280 CSS pixels', layout.noOverflow, true)
+  eq('expand calls the host fullscreen controller once and hides itself in fullscreen or in a floating pane', layout.fullscreen, true)
+  eq('light and dark duty columns inherit contrasting theme tokens', layout.themeContrast, true)
   eq('desk covers the seated actor and remains behind a closer actor', art.depthOrder, true)
   eq('animated poses pause when the office tab is hidden', art.paused, true)
   eq('animated poses resume when the office tab opens', art.resumed, true)
 
   check('clicking an actor opens the detail card', detail.opened === true && detail.id === 'wp-office-detail' && detail.role === 'dialog', `opened=${detail.opened} id=${JSON.stringify(detail.id)} role=${JSON.stringify(detail.role)}`)
   check('detail card receives focus', detail.activeElementIsCard === true, `activeElement=${JSON.stringify(detail.activeElementClass)}`)
+  eq('recent activity remains visible beside the room during detail inspection', detail.activityInView, true)
   check('detail card shows the clicked agent', detail.name === 'alpha' && String(detail.cardText ?? '').includes('alpha'), `name=${JSON.stringify(detail.name)}`)
   check('Escape closes the detail card', closeDetail.closed === true)
   check('Escape restores focus to the actor trigger', closeDetail.focusRestored === true, `activeElement=${JSON.stringify(closeDetail.activeElementClass)}`)
@@ -424,6 +459,7 @@ export function summarizeSmoke(observed = {}) {
   eq('DutyBar under reduced finish recent count', reducedStable.duty?.recent, 2)
   check('reduced finish shows a completion notice', reducedStable.noticeVisible === true)
 
+  eq('backfill clears the queue count', finishStable.queueCleared, true)
   const errors = Array.isArray(observed.errors) ? observed.errors : []
   check('no console errors or uncaught exceptions', errors.length === 0, errors.slice(0, 3).join(' | '))
 
@@ -444,7 +480,11 @@ export function summarizeSmoke(observed = {}) {
       actorSamples: art.sampleCount ?? null,
       actorClicks: art.actorClicks ?? null,
       labelClicks: art.labelClicks ?? null,
+      nameplateClicks: art.nameplateClicks ?? null,
+      touchClicks: art.touchClicks ?? null,
       badgeClicks: art.badgeClicks ?? null,
+      previewWidths: layout.widths ?? null,
+      roomSizes: layout.roomSizes,
     },
   }
 }
@@ -491,6 +531,7 @@ function installPageHarness() {
   let workspacesList = null
   let uiWorkspace = null
   let sidebarRight = null
+  let fullscreenCalls = 0
   let root = null
   let reactRoot = null
   const locales = new Map()
@@ -581,6 +622,11 @@ function installPageHarness() {
       registerCloseHandler() { return noop },
       openTab: noop, focus: noop, close: noop,
       isExpanded: () => true, toggleExpanded: noop,
+      enterFullscreen() {
+        fullscreenCalls++
+        tabState.emit({ ...tabState.getSnapshot(), sidebar: { isFullscreen: true } })
+      },
+      isFullscreen: () => tabState.getSnapshot().sidebar?.isFullscreen === true,
     }
     const shortcuts = {
       register(command) {
@@ -654,6 +700,7 @@ function installPageHarness() {
 
   function actorButtons() { return qsa('.wp-actor-button') }
   function stageDesks() { return qsa('.wp-desk-art, .wp-desk-svg') }
+  function stageChairs() { return qsa('.wp-chair') }
   function actorArt() { return qsa('.wp-actor-art[data-motion]') }
   function actorMap() {
     const map = {}
@@ -695,6 +742,7 @@ function installPageHarness() {
       scene: qsa('.wp-office-scene').length,
       actors: actorButtons().map(button => button.getAttribute('data-phase') + ':' + button.getAttribute('data-wp-placement') + ':' + actorNameOf(button)),
       desks: stageDesks().length,
+      chairs: stageChairs().length,
       duty: dutyCounts(),
       rosterRows: rosterRows().length,
     }
@@ -784,6 +832,7 @@ function installPageHarness() {
       backdrop: qsa('.wp-stage-frame > .wp-stage-art').length,
       actors: actorButtons().length,
       desks: stageDesks().length,
+      chairs: stageChairs().length,
       duty,
       rosterRows: rosterRows().length,
       rosterIds: rosterIds(),
@@ -801,9 +850,131 @@ function installPageHarness() {
   async function fitPane(width) {
     root.style.width = width + 'px'
     await waitFor(() => {
-      const bounds = q('.wp-stage-host').getBoundingClientRect()
-      return bounds.width > 0 && bounds.width <= width && Math.abs(bounds.height - bounds.width * 560 / 960) <= 1
+      const stage = q('.wp-stage-host')
+      const bounds = stage.getBoundingClientRect()
+      return bounds.width > 0 && bounds.width <= width && Math.abs(bounds.height - bounds.width * 700 / 940) <= 1
+        && Math.abs(Number(stage.dataset.scale) * 940 - bounds.width) <= 1
     }, 'art to fit a pane of ' + width + 'px', TIMEOUT)
+  }
+
+  async function theme(mode, width) {
+    document.documentElement.dataset.fixtureTheme = mode
+    await fitPane(width)
+    q('.wp-office-scene').scrollTop = 0
+  }
+
+  async function officeLayout(wideWidth) {
+    const waitForLayout = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const pane = q('.wp-office-scene')
+    const roomSizes = []
+    for (const width of [360, 768, 923, 924, 960, 1000, 1080, 1248, 1255, 1256, 1257, 1264, wideWidth, 1296]) {
+      await fitPane(width)
+      const canvas = q('.wp-stage-host').getBoundingClientRect()
+      roomSizes.push([width, Math.round(canvas.width)])
+      if (pane.scrollWidth > pane.clientWidth + 1) throw new Error('Horizontal overflow at ' + width + 'px')
+    }
+    await theme('dark', 360)
+    const compactActivity = q('.wp-activity-title').getBoundingClientRect().bottom < pane.getBoundingClientRect().bottom
+    const compactZones = ['茶室', '运动区', '休息区', '候场区'].every(name => pane.innerText.includes(name))
+    const queueShown = /1 位候补/.test(q('.wp-office-heading').innerText)
+    const focusActor = findActor('hotel')
+    const tooltip = () => q('[role="tooltip"]', focusActor.closest('.wp-world-item'))
+    focusActor.focus({ preventScroll: true })
+    focusActor.click()
+    await openDetail('hotel')
+    await closeDetail('hotel')
+    await waitFor(() => tooltip()?.style.visibility === 'visible', 'keyboard tooltip')
+    await theme('dark', wideWidth)
+    await waitForLayout()
+    const bubble = tooltip()?.getBoundingClientRect()
+    const bounds = focusActor.getBoundingClientRect()
+    const tooltipFollows = !bubble || (Math.abs(bubble.left + bubble.width / 2 - bounds.left - bounds.width / 2) < 2
+      && Math.abs(bubble.bottom + 8 - bounds.top) < 2)
+    await theme('dark', 360)
+    const firstActor = findActor('主智能体')
+    firstActor.focus({ preventScroll: true })
+    await waitFor(() => q('[role="tooltip"]', firstActor.closest('.wp-world-item'))?.style.visibility === 'visible', 'tooltip before scroll')
+    pane.scrollTop = pane.scrollHeight
+    await waitForLayout()
+    const tooltipWithdraws = firstActor.getBoundingClientRect().bottom <= pane.getBoundingClientRect().top
+      && !q('[role="tooltip"]', firstActor.closest('.wp-world-item'))
+    firstActor.blur()
+    pane.scrollTop = 0
+    const widths = [360, 768, wideWidth]
+    const widthsOkay = []
+    const configurations = []
+    const deskNameplates = []
+    for (const width of widths) {
+      await fitPane(width)
+      const scene = q('.wp-office-scene')
+      const room = q('.wp-stage-host').getBoundingClientRect()
+      const console = q('.wp-duty-column').getBoundingClientRect()
+      configurations.push({
+        stacked: room.bottom < console.top,
+        sideBySide: room.right < console.left && Math.abs(room.top - console.top) < 1,
+      })
+      widthsOkay.push(scene.scrollWidth <= scene.clientWidth + 1)
+      deskNameplates.push(qsa('.wp-actor-label[data-nameplate-hit="desk"]').length)
+    }
+    const zoneSigns = qsa('.wp-room-sign').filter(el => el.getBoundingClientRect().width > 0)
+      .map(el => el.dataset.zone).join(',')
+    const startingTab = tabState.getSnapshot()
+    let fullscreen = false
+    try {
+      const expand = q('.wp-office-expand')
+      if (!expand) throw new Error('Missing office fullscreen button')
+      expand.click()
+      await waitFor(() => !q('.wp-office-expand'), 'office fullscreen mode')
+      const full = sidebarRight.isFullscreen() && fullscreenCalls === 1
+      tabState.emit({ ...startingTab, panel: { isFloating: true } })
+      await waitFor(() => !sidebarRight.isFullscreen(), 'fullscreen state to clear')
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      fullscreen = full && !q('.wp-office-expand')
+    } finally {
+      tabState.emit(startingTab)
+    }
+    const scene = q('.wp-office-scene')
+    const duty = q('.wp-office-console-head')
+    const colors = []
+    for (const mode of ['dark', 'light']) {
+      await theme(mode, wideWidth)
+      colors.push([getComputedStyle(scene).backgroundColor, getComputedStyle(duty).color])
+    }
+    const themeContrast = colors[0][0] !== colors[1][0] && colors[0][1] !== colors[1][1]
+      && colors.every(([bg, text]) => bg !== text && bg !== 'rgba(0, 0, 0, 0)')
+    const nameplates = qsa('.wp-actor-nameplate')
+    const standbyPlates = actorButtons().filter(button => button.dataset.wpPlacement === 'standby')
+      .map(button => txt(q('.wp-actor-nameplate', button.closest('.wp-world-item')))).sort().join(',')
+    const nameplatesAligned = nameplates.length === 9 && nameplates.every(plate => {
+      const hit = q('.wp-actor-label[data-nameplate-hit]', plate.parentElement)
+      if (!hit) return false
+      const painted = plate.getBoundingClientRect()
+      const target = hit.getBoundingClientRect()
+      return ['left', 'top', 'width', 'height'].every(key => Math.abs(painted[key] - target[key]) < 1)
+        && [0.15, 0.5, 0.85].every(portion =>
+          document.elementFromPoint(painted.left + painted.width * portion, painted.top + painted.height / 2) === hit)
+    })
+    const list = q('.wp-roster-list')
+    const headingBounds = q('.wp-activity-title').getBoundingClientRect()
+    const activityInView = list.scrollHeight > list.clientHeight
+      && headingBounds.bottom < Math.min(scene.getBoundingClientRect().bottom, window.innerHeight)
+    const rows = rosterRows()
+    rows[0].focus({ preventScroll: true })
+    rows[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }))
+    await waitFor(() => list.scrollTop > 0, 'roster End navigation to scroll the list')
+    const endBounds = rows.at(-1).getBoundingClientRect()
+    const rosterEndReachable = document.activeElement === rows.at(-1)
+      && endBounds.bottom <= list.getBoundingClientRect().bottom + 1
+    document.activeElement.blur()
+    list.scrollTop = 0
+    scene.scrollTop = 0
+    return {
+      stacked: configurations.slice(0, 2).every(layout => layout.stacked),
+      sideBySide: configurations[2].sideBySide, zoneSigns, fullscreen,
+      noOverflow: widthsOkay.every(Boolean), themeContrast, widths,
+      deskNameplates: deskNameplates.join(','), nameplatesAligned, activityInView, rosterEndReachable,
+      compactActivity, compactZones, queueShown, standbyPlates, roomSizes, tooltipFollows, tooltipWithdraws,
+    }
   }
 
   async function artwork(assets, display, paneWidths, poseTimes, points) {
@@ -818,7 +989,7 @@ function installPageHarness() {
     }
     const decoded = await Promise.all(Object.entries(assets).map(([path, src]) => {
       const stage = path.startsWith('stage/')
-      return decode(src, stage ? 960 : 86, stage ? 560 : 110, path)
+      return decode(src, stage ? 940 : 86, stage ? 700 : 110, path)
     }))
     const [icon, preview] = await Promise.all([
       decode(display.icon, 36, 36, 'icon.svg'),
@@ -837,7 +1008,19 @@ function installPageHarness() {
     })
     const z = node => Number(getComputedStyle(node).zIndex)
     const mainDesk = q('.wp-desk-art[data-wp-desk="main"]')
-    const depthOrder = z(findActor('主智能体')) < z(mainDesk) && z(mainDesk) < z(findActor('foxtrot'))
+    const canvasRect = stage.getBoundingClientRect()
+    const chairs = stageChairs()
+    const chairsAnchored = chairs.length === 6 && chairs.every(chair => {
+      const box = chair.getBoundingClientRect()
+      const image = q('.wp-chair-art', chair)?.getBoundingClientRect()
+      return Boolean(image) && box.width > 0 && box.height > 0
+        && near(image.left, box.left) && near(image.top, box.top)
+        && box.left >= canvasRect.left - 1 && box.top >= canvasRect.top - 1
+        && box.right <= canvasRect.right + 1 && box.bottom <= canvasRect.bottom + 1
+    })
+    const mainChair = q('.wp-chair[data-wp-chair="main"]')
+    const depthOrder = Boolean(mainChair) && z(mainChair) < z(findActor('主智能体'))
+      && z(findActor('主智能体')) < z(mainDesk) && z(mainDesk) < z(findActor('foxtrot'))
       && stageDesks().every(desk => z(desk) < z(q('.wp-stage-foreground')))
     const widths = []
     const pointerBlocked = []
@@ -889,7 +1072,7 @@ function installPageHarness() {
     }
     await waitFor(() => playing('running'), 'painted poses to resume', TIMEOUT)
     return {
-      decoded: decoded.length, icon, preview, actors, layersAligned, responsive: widths.every(Boolean),
+      decoded: decoded.length, icon, preview, actors, layersAligned, chairsAnchored, responsive: widths.every(Boolean),
       sampleCount, pointerBlocked, labelsWrong, depthOrder, paused, resumed: true,
     }
   }
@@ -898,7 +1081,7 @@ function installPageHarness() {
     const button = findActor(name)
     const target = button && q(part === 'label' ? '.wp-actor-label' : '.wp-actor-art', button)
     if (!target) throw new Error('Missing click target on ' + name + ' (' + part + ')')
-    target.scrollIntoView({ block: 'nearest' })
+    target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
     const bounds = target.getBoundingClientRect()
     if (part === 'badge') return { x: bounds.x + bounds.width * 73 / 86, y: bounds.y + bounds.height * 16 / 110 }
     const heightFraction = part === 'label' ? 0.5 : part === 'foot' ? 0.88 : 0.43
@@ -915,6 +1098,8 @@ function installPageHarness() {
     const active = document.activeElement
     return {
       opened: Boolean(card),
+      activityInView: q('.wp-activity-title').getBoundingClientRect().bottom < window.innerHeight
+        && q('.wp-activity-title').getBoundingClientRect().top >= 0,
       id: card?.id ?? '',
       role: card?.getAttribute('role') ?? '',
       name: txt(document.getElementById(card?.getAttribute('aria-labelledby') ?? '')),
@@ -1116,6 +1301,7 @@ function installPageHarness() {
           allPresent,
           duty: dutyCounts(),
           noticeVisible: notice,
+          queueCleared: !q('.wp-room-queue'),
           waitingNotice: Boolean(waitingNoticeElement()),
         }
       }
@@ -1193,7 +1379,23 @@ function installPageHarness() {
     return rows.length === 10 && rows.every(row => row.getBoundingClientRect().height >= 44)
   }
 
-  window.__wpSmoke = { init, fitPane, artwork, touchRoster, detailPoint, openDetail, closeDetail, roster, openHelp, closeHelp, finish, reduced }
+  function touchZones() {
+    q('.wp-office-scene').scrollTop = 0
+    return actorButtons().map(button => {
+      const item = button.closest('.wp-world-item')
+      const box = (q('.wp-touch-pad', item) ?? button).getBoundingClientRect()
+      const corners = [[1, 1], [43, 1], [1, 43], [43, 43], [22, 22], [1, 22], [43, 22], [22, 43], [22, 1]]
+      const missed = []
+      for (const [x, y] of corners) {
+        const hit = document.elementFromPoint(box.left + x, box.top + y)
+        if (hit?.closest('.wp-world-item') !== item) missed.push([x, y, hit?.className])
+      }
+      const valid = box.width >= 44 && box.height >= 44 && missed.length === 0
+      return { name: actorNameOf(button), valid, x: box.left + 4, y: box.top + 8, missed }
+    })
+  }
+
+  window.__wpSmoke = { init, fitPane, artwork, officeLayout, theme, touchRoster, touchZones, detailPoint, openDetail, closeDetail, roster, openHelp, closeHelp, finish, reduced }
 }
 
 function makeShimSource(timeoutMs) {
@@ -1318,7 +1520,7 @@ async function runSmoke({ browser, asarPath, options, root = ROOT }) {
     child = spawn(browser.path, [
       '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
       '--disable-extensions', '--disable-background-networking', '--mute-audio', '--hide-scrollbars',
-      '--window-size=1200,1500', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank',
+      '--window-size=1380,1024', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank',
     ], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true })
     let exitedEarly = false
     child.on('error', error => { spawnError = error })
@@ -1415,8 +1617,8 @@ async function runSmoke({ browser, asarPath, options, root = ROOT }) {
       '(' + installPageHarness.toString() + ')();',
     ]
     for (const source of scripts) await send('Page.addScriptToEvaluateOnNewDocument', { source })
-    const html = '<!doctype html><html><head><meta charset="utf-8"><title>work-pets local smoke</title></head>'
-      + '<body style="margin:0"><div id="root" style="width:1000px;min-height:1400px"></div></body></html>'
+    const html = '<!doctype html><html lang="zh"><head><meta charset="utf-8"><title>work-pets local smoke</title>'
+      + '<style>' + THEME_CSS + '</style></head><body><div id="root" style="width:1000px"></div></body></html>'
     await send('Page.navigate', { url: 'data:text/html;charset=utf-8,' + encodeURIComponent(html) })
     let ready = false
     for (let attempt = 0; attempt < 80; attempt++) {
@@ -1441,7 +1643,7 @@ async function runSmoke({ browser, asarPath, options, root = ROOT }) {
       await send('Input.dispatchMouseEvent', { ...point, type: 'mouseReleased', button: 'left', clickCount: 1 })
     }
     const checkClicks = async () => {
-      const totals = { actorClicks: 0, labelClicks: 0, badgeClicks: 0 }
+      const totals = { actorClicks: 0, labelClicks: 0, badgeClicks: 0, nameplateClicks: 0 }
       for (const width of PANE_WIDTHS) {
         await evaluate(`window.__wpSmoke.fitPane(${width})`)
         for (const name of observed.initial.actorNames) {
@@ -1459,10 +1661,37 @@ async function runSmoke({ browser, asarPath, options, root = ROOT }) {
           }
         }
       }
+      await evaluate(`window.__wpSmoke.fitPane(${PREVIEW_WIDTH})`)
+      for (const name of observed.initial.actorNames) {
+        await clickActor(name, 'label')
+        const detail = await evaluate(`window.__wpSmoke.openDetail(${JSON.stringify(name)})`)
+        if (detail.name !== name) throw new Error(`Wide nameplate for ${name} opened ${detail.name}`)
+        await evaluate(`window.__wpSmoke.closeDetail(${JSON.stringify(name)})`)
+        totals.nameplateClicks++
+      }
       await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
       try {
         await evaluate('window.__wpSmoke.fitPane(300)')
         totals.touchRoster = await evaluate('window.__wpSmoke.touchRoster()')
+        totals.touchZones = true
+        totals.touchClicks = 0
+        totals.blockedTouchPoints = []
+        for (const width of [300, 360]) {
+          await evaluate(`window.__wpSmoke.fitPane(${width})`)
+          const zones = await evaluate('window.__wpSmoke.touchZones()')
+          totals.touchZones &&= zones.length === 9 && zones.every(zone => zone.valid)
+          for (const zone of zones) if (!zone.valid) totals.blockedTouchPoints.push({ width, ...zone })
+          for (const { name, x, y, valid } of zones) {
+            if (!valid) continue
+            await evaluate('document.querySelector(".wp-office-scene").scrollTop = 0')
+            await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+            await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+            const detail = await evaluate(`window.__wpSmoke.openDetail(${JSON.stringify(name)})`)
+            if (detail.name !== name) throw new Error(`${width}px: touch on ${name} opened ${detail.name}`)
+            await evaluate(`window.__wpSmoke.closeDetail(${JSON.stringify(name)})`)
+            totals.touchClicks++
+          }
+        }
       } finally {
         await send('Emulation.setTouchEmulationEnabled', { enabled: false })
         await evaluate('window.__wpSmoke.fitPane(1000)')
@@ -1472,7 +1701,11 @@ async function runSmoke({ browser, asarPath, options, root = ROOT }) {
     const capture = async name => {
       if (!options.screenshots || !screenshotDir) return
       try {
-        const shot = await send('Page.captureScreenshot', { format: 'png', fromSurface: true })
+        const clip = await evaluate(`(() => {
+          const { x, y, width, height } = document.getElementById('root').getBoundingClientRect()
+          return { x, y, width, height: Math.min(height, window.innerHeight), scale: 1 }
+        })()`)
+        const shot = await send('Page.captureScreenshot', { format: 'png', fromSurface: true, clip })
         const file = join(screenshotDir, name)
         writeFileSync(file, Buffer.from(shot.data, 'base64'))
         screenshots.push(file)
@@ -1480,6 +1713,10 @@ async function runSmoke({ browser, asarPath, options, root = ROOT }) {
       } catch (error) {
         warnings.push('screenshot ' + name + ' failed: ' + error.message)
       }
+    }
+    const resetPreviewInteraction = async () => {
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 })
+      await evaluate("document.activeElement?.blur(); document.querySelector('.wp-office-scene').scrollTop = 0; true")
     }
     const steps = [
       { step: 'init', key: 'initial', screenshot: '01-initial.png' },
@@ -1505,6 +1742,25 @@ async function runSmoke({ browser, asarPath, options, root = ROOT }) {
           currentStep = 'pointer'
           logStep('step', currentStep)
           Object.assign(observed.art, await checkClicks())
+          currentStep = 'office-layout'
+          logStep('step', currentStep)
+          observed.layout = await evaluate('window.__wpSmoke.officeLayout(' + PREVIEW_WIDTH + ')')
+          if (options.screenshots) {
+            await resetPreviewInteraction()
+            await evaluate('window.__wpSmoke.theme("dark", ' + PREVIEW_WIDTH + ')')
+            await capture('office-wide-dark.png')
+            await evaluate('window.__wpSmoke.theme("light", ' + PREVIEW_WIDTH + ')')
+            await capture('office-wide-light.png')
+            await evaluate('window.__wpSmoke.theme("dark", 360)')
+            await capture('office-compact.png')
+            await evaluate('window.__wpSmoke.theme("dark", 960)')
+            await capture('office-medium.png')
+            await evaluate('window.__wpSmoke.theme("light", ' + PREVIEW_WIDTH + ')')
+          }
+        }
+        if (item.step === 'finish' && options.screenshots) {
+          await resetPreviewInteraction()
+          await evaluate('window.__wpSmoke.theme("dark", ' + PREVIEW_WIDTH + ')')
         }
         if (item.screenshot) await capture(item.screenshot)
       }

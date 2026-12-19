@@ -20,11 +20,11 @@ function translateOf(frame) {
 }
 
 test('compileNavigation indexes nodes, undirected screen-length edges and seats', () => {
-  assert.equal(graph.nodes.size, 22)
+  assert.equal(graph.nodes.size, 25)
   assert.deepEqual(manifest.navigation.nodes.map(node => node.kind).reduce((counts, kind) => {
     counts[kind] = (counts[kind] ?? 0) + 1
     return counts
-  }, {}), { entrance: 1, corridor: 12, standby: 3, desk: 6 })
+  }, {}), { entrance: 1, corridor: 15, standby: 3, desk: 6 })
   let degreeSum = 0
   for (const [id, edges] of graph.adjacency) {
     assert.equal(graph.nodes.has(id), true)
@@ -38,9 +38,9 @@ test('compileNavigation indexes nodes, undirected screen-length edges and seats'
       near(edge.cost, Math.hypot(pb.x - pa.x, pb.y - pa.y), 1e-9)
     }
   }
-  assert.equal(graph.nodes.size, 22)
-  assert.equal(degreeSum / 2, 21)
-  assert.deepEqual(graph.seats.get('sub4'), { x: 4.5, y: 4.65 })
+  assert.equal(graph.nodes.size, 25)
+  assert.equal(degreeSum / 2, 24)
+  assert.deepEqual(graph.seats.get('sub4'), { x: 6.55, y: 8.5 })
   assert.equal(graph.nodes.get('entrance').x, manifest.entrance.x)
   for (const seat of manifest.seats) {
     const node = graph.nodes.get('desk-' + seat.id)
@@ -51,25 +51,26 @@ test('compileNavigation indexes nodes, undirected screen-length edges and seats'
 test('shortestPath follows the planned walk routes and reports screen-pixel costs', () => {
   const main = shortestPath(graph, 'entrance', 'desk-main')
   assert.deepEqual(main.nodeIds, [
-    'entrance', 'foyer-spine-3', 'corridor-south', 'corridor-east-mid', 'corridor-east-back',
-    'aisle-back-2', 'aisle-back-1', 'aisle-back-0', 'desk-main',
+    'entrance', 'foyer-east', 'foyer-bay-3', 'foyer-junction', 'corridor-central-south',
+    'corridor-central-mid', 'central-crossing', 'corridor-central-north', 'aisle-back-west', 'desk-main',
   ])
-  near(main.cost, 677.9)
+  near(main.cost, 845.88)
 
   const sub5 = shortestPath(graph, 'desk-sub5', 'entrance')
-  assert.deepEqual(sub5.nodeIds, ['desk-sub5', 'aisle-mid-2', 'corridor-east-mid', 'corridor-south', 'foyer-spine-3', 'entrance'])
-  near(sub5.cost, 386.1)
+  assert.deepEqual(sub5.nodeIds, [
+    'desk-sub5', 'aisle-front-east', 'corridor-central-south', 'foyer-junction', 'foyer-bay-3', 'foyer-east', 'entrance',
+  ])
+  near(sub5.cost, 544.77)
 
   const promote = shortestPath(graph, 'standby-2', 'desk-sub4')
   assert.deepEqual(promote.nodeIds, [
-    'standby-2', 'foyer-spine-2', 'corridor-south', 'corridor-east-mid',
-    'aisle-mid-2', 'aisle-mid-1', 'desk-sub4',
+    'standby-2', 'foyer-bay-2', 'foyer-junction', 'corridor-central-south', 'aisle-front-west', 'desk-sub4',
   ])
-  near(promote.cost, 409.3)
+  near(promote.cost, 401.84)
 
   const standby = shortestPath(graph, 'entrance', 'standby-1')
-  assert.deepEqual(standby.nodeIds, ['entrance', 'foyer-spine-3', 'corridor-south', 'foyer-spine-2', 'foyer-spine-1', 'standby-1'])
-  near(standby.cost, 213.0)
+  assert.deepEqual(standby.nodeIds, ['entrance', 'foyer-east', 'foyer-bay-3', 'foyer-junction', 'foyer-bay-2', 'foyer-bay-1', 'standby-1'])
+  near(standby.cost, 463.16)
 })
 
 test('shortestPath handles same nodes, unknown nodes, disconnected graphs and ties', () => {
@@ -102,11 +103,11 @@ test('buildRoute returns world/screen points, cumulative offsets, length and cla
   const route = buildRoute(graph, 'entrance', 'desk-main')
   assert.equal(route.from, 'entrance')
   assert.equal(route.to, 'desk-main')
-  assert.equal(route.nodeIds.length, 9)
-  assert.deepEqual(route.worldPoints[0], { x: 11.15, y: 9.35 })
-  assert.deepEqual(route.worldPoints.at(-1), { x: 1.9, y: 2.3 })
-  near(route.lengthPx, 677.9)
-  assert.equal(route.durationMs, 1017)
+  assert.equal(route.nodeIds.length, 10)
+  assert.deepEqual(route.worldPoints[0], { x: 12.95, y: 11.15 })
+  assert.deepEqual(route.worldPoints.at(-1), { x: 6.55, y: 2.8 })
+  near(route.lengthPx, 845.88)
+  assert.equal(route.durationMs, 1269)
   assert.equal(route.offsets.length, route.points.length)
   assert.equal(route.offsets[0], 0)
   assert.equal(route.offsets.at(-1), 1)
@@ -123,7 +124,7 @@ test('buildRoute returns world/screen points, cumulative offsets, length and cla
   assert.equal(reverse.durationMs, route.durationMs)
 
   const short = buildRoute(graph, 'entrance', 'standby-3')
-  near(short.lengthPx, 64.1)
+  near(short.lengthPx, 209.96)
   assert.equal(short.durationMs, 520)
   assert.equal(buildRoute(graph, 'entrance', 'nowhere'), null)
   assert.equal(buildRoute(graph, null, 'entrance'), null)
@@ -141,23 +142,23 @@ test('planTravel resolves entrance, seat and standby placements in both directio
   assert.equal(enter.from, 'entrance')
   assert.equal(enter.to, 'desk-sub1')
   assert.deepEqual(enter.nodeIds, [
-    'entrance', 'foyer-spine-3', 'corridor-south', 'corridor-east-mid', 'corridor-east-back',
-    'aisle-back-2', 'aisle-back-1', 'desk-sub1',
+    'entrance', 'foyer-east', 'foyer-bay-3', 'foyer-junction', 'corridor-central-south',
+    'corridor-central-mid', 'central-crossing', 'corridor-central-north', 'aisle-back-east', 'desk-sub1',
   ])
-  assert.deepEqual(enter.worldPoints.at(-1), { x: 4.5, y: 2.3 })
-  near(enter.points.at(-1).x, 559.2, 1e-9)
-  near(enter.points.at(-1).y, 254.4, 1e-9)
-  near(enter.lengthPx, 573.3)
-  assert.equal(enter.durationMs, 860)
+  assert.deepEqual(enter.worldPoints.at(-1), { x: 11.05, y: 2.8 })
+  near(enter.points.at(-1).x, 693, 1e-9)
+  near(enter.points.at(-1).y, 187.6, 1e-9)
+  near(enter.lengthPx, 841.17)
+  assert.equal(enter.durationMs, 1262)
 
   const leave = planTravel(graph, { kind: 'seat', seatId: 'sub1' }, { kind: 'entrance' })
   assert.equal(leave.from, 'desk-sub1')
   assert.equal(leave.to, 'entrance')
   assert.deepEqual(leave.nodeIds, [...enter.nodeIds].reverse())
-  assert.deepEqual(leave.worldPoints[0], { x: 4.5, y: 2.3 })
-  assert.deepEqual(leave.worldPoints.at(-1), { x: 11.15, y: 9.35 })
-  near(leave.points[0].x, 559.2, 1e-9)
-  near(leave.points[0].y, 254.4, 1e-9)
+  assert.deepEqual(leave.worldPoints[0], { x: 11.05, y: 2.8 })
+  assert.deepEqual(leave.worldPoints.at(-1), { x: 12.95, y: 11.15 })
+  near(leave.points[0].x, 693, 1e-9)
+  near(leave.points[0].y, 187.6, 1e-9)
   near(leave.lengthPx, enter.lengthPx, 1e-9)
   assert.equal(leave.durationMs, enter.durationMs)
 
@@ -165,15 +166,14 @@ test('planTravel resolves entrance, seat and standby placements in both directio
   assert.equal(promote.from, 'standby-2')
   assert.equal(promote.to, 'desk-sub4')
   assert.deepEqual(promote.nodeIds, [
-    'standby-2', 'foyer-spine-2', 'corridor-south', 'corridor-east-mid',
-    'aisle-mid-2', 'aisle-mid-1', 'desk-sub4',
+    'standby-2', 'foyer-bay-2', 'foyer-junction', 'corridor-central-south', 'aisle-front-west', 'desk-sub4',
   ])
-  near(promote.lengthPx, 409.3)
-  assert.equal(promote.durationMs, 614)
+  near(promote.lengthPx, 401.84)
+  assert.equal(promote.durationMs, 603)
 
   const toStandby = planTravel(graph, { kind: 'entrance' }, { kind: 'standby', spotId: 'standby-3' })
-  assert.deepEqual(toStandby.nodeIds, ['entrance', 'foyer-spine-3', 'standby-3'])
-  near(toStandby.lengthPx, 64.1)
+  assert.deepEqual(toStandby.nodeIds, ['entrance', 'foyer-east', 'foyer-bay-3', 'standby-3'])
+  near(toStandby.lengthPx, 209.96)
   assert.equal(toStandby.durationMs, 520)
 })
 
@@ -192,7 +192,7 @@ test('planTravel returns zero-length routes for identical placements and null fo
     assert.deepEqual(route.offsets, [0])
   }
   const sameSeat = planTravel(graph, { kind: 'seat', seatId: 'sub2' }, { kind: 'seat', seatId: 'sub2' })
-  assert.deepEqual(sameSeat.worldPoints, [{ x: 7.1, y: 2.3 }])
+  assert.deepEqual(sameSeat.worldPoints, [{ x: 6.55, y: 5.65 }])
   assert.deepEqual(sameSeat.nodeIds, ['desk-sub2'])
 
   for (const [from, to] of [
@@ -214,7 +214,7 @@ test('planTravel prepends/appends seat.cell when the desk node differs and keeps
   const enter = planTravel(movedGraph, { kind: 'entrance' }, { kind: 'seat', seatId: 'sub1' })
   assert.equal(enter.to, 'desk-sub1')
   assert.deepEqual(enter.nodeIds.at(-1), 'desk-sub1')
-  assert.deepEqual(enter.worldPoints.at(-2), { x: 4.5, y: 2.3 })
+  assert.deepEqual(enter.worldPoints.at(-2), { x: 11.05, y: 2.8 })
   assert.deepEqual(enter.worldPoints.at(-1), { x: 4.7, y: 2.4 })
   near(enter.points.at(-1).x, anchor.x, 1e-9)
   near(enter.points.at(-1).y, anchor.y, 1e-9)
@@ -223,7 +223,7 @@ test('planTravel prepends/appends seat.cell when the desk node differs and keeps
   assert.equal(leave.from, 'desk-sub1')
   assert.deepEqual(leave.nodeIds[0], 'desk-sub1')
   assert.deepEqual(leave.worldPoints[0], { x: 4.7, y: 2.4 })
-  assert.deepEqual(leave.worldPoints[1], { x: 4.5, y: 2.3 })
+  assert.deepEqual(leave.worldPoints[1], { x: 11.05, y: 2.8 })
   near(leave.points[0].x, anchor.x, 1e-9)
   near(leave.points[0].y, anchor.y, 1e-9)
 

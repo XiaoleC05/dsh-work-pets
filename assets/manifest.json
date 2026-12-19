@@ -1,25 +1,27 @@
 {
   "version": 3,
-  "style": "isometric-2.5d",
+  "style": "front-2.5d",
   "stage": {
-    "width": 960,
-    "height": 560,
+    "width": 940,
+    "height": 700,
     "projection": {
-      "tileWidth": 72,
-      "tileHeight": 36,
-      "originX": 480,
-      "originY": 132,
+      "mode": "front",
+      "tileWidth": 60,
+      "tileHeight": 52,
+      "originX": 30,
+      "originY": 42,
       "elevation": 45
     },
     "world": {
-      "columns": 12,
-      "rows": 10
+      "columns": 14,
+      "rows": 12
     },
     "wallHeight": 1.8,
     "slabHeight": 0.42,
     "art": {
       "backdrop": "stage/backdrop.svg",
       "foreground": "stage/foreground.svg",
+      "chair": "stage/chair.svg",
       "desks": {
         "main": "stage/desks/main.svg",
         "sub1": "stage/desks/sub1.svg",
@@ -31,135 +33,75 @@
     }
   },
   "zones": [
-    {
-      "id": "office",
-      "kind": "office",
-      "labelKey": "zone_office",
-      "rect": { "x": 0.55, "y": 1.05, "width": 8.15, "depth": 6.15 },
-      "labelAt": { "x": 0.4, "y": 6.95 }
-    },
-    {
-      "id": "tea",
-      "kind": "tea",
-      "labelKey": "zone_tea",
-      "rect": { "x": 9.0, "y": 0.8, "width": 2.65, "depth": 2.95 },
-      "labelAt": { "x": 9.15, "y": 3.5 }
-    },
-    {
-      "id": "fitness",
-      "kind": "fitness",
-      "labelKey": "zone_fitness",
-      "rect": { "x": 8.85, "y": 4.35, "width": 2.8, "depth": 4.0 },
-      "labelAt": { "x": 11.15, "y": 4.5 }
-    },
-    {
-      "id": "rest",
-      "kind": "rest",
-      "labelKey": "zone_rest",
-      "rect": { "x": 0.65, "y": 8.15, "width": 3.75, "depth": 1.5 },
-      "labelAt": { "x": 0.82, "y": 9.3 }
-    },
-    {
-      "id": "standby",
-      "kind": "standby",
-      "labelKey": "zone_standby",
-      "rect": { "x": 5.65, "y": 8.5, "width": 4.7, "depth": 1.25 },
-      "labelAt": { "x": 5.78, "y": 8.63 }
-    }
+    {"id": "office", "kind": "office", "labelKey": "zone_office", "rect": {"x": 4.32, "y": 0.75, "width": 8.95, "depth": 9.2}, "labelAt": {"x": 4.64, "y": 0.82}},
+    {"id": "tea", "kind": "tea", "labelKey": "zone_tea", "rect": {"x": 0.3, "y": 0.95, "width": 3.55, "depth": 2.8}, "labelAt": {"x": 0.52, "y": 1.18}},
+    {"id": "fitness", "kind": "fitness", "labelKey": "zone_fitness", "rect": {"x": 0.3, "y": 4.05, "width": 3.55, "depth": 2.8}, "labelAt": {"x": 0.52, "y": 4.28}},
+    {"id": "rest", "kind": "rest", "labelKey": "zone_rest", "rect": {"x": 0.3, "y": 7.15, "width": 3.55, "depth": 2.8}, "labelAt": {"x": 0.52, "y": 7.38}},
+    {"id": "standby", "kind": "standby", "labelKey": "zone_standby", "rect": {"x": 4.32, "y": 9.52, "width": 6.72, "depth": 2.22}, "labelAt": {"x": 4.62, "y": 9.67}}
   ],
-  "entrance": { "x": 11.15, "y": 9.35 },
+  "entrance": {"x":12.95,"y":11.15},
   "navigation": {
     "nodes": [
-      { "id": "entrance", "kind": "entrance", "x": 11.15, "y": 9.35 },
-      { "id": "foyer-spine-3", "kind": "corridor", "x": 10.0, "y": 9.25 },
-      { "id": "corridor-south", "kind": "corridor", "x": 8.36, "y": 9.25 },
-      { "id": "foyer-spine-2", "kind": "corridor", "x": 8.1, "y": 9.25 },
-      { "id": "foyer-spine-1", "kind": "corridor", "x": 6.2, "y": 9.25 },
-      { "id": "corridor-east-mid", "kind": "corridor", "x": 8.36, "y": 4.15 },
-      { "id": "corridor-east-back", "kind": "corridor", "x": 8.36, "y": 1.95 },
-      { "id": "aisle-mid-2", "kind": "corridor", "x": 7.1, "y": 4.15 },
-      { "id": "aisle-mid-1", "kind": "corridor", "x": 4.5, "y": 4.15 },
-      { "id": "aisle-mid-0", "kind": "corridor", "x": 1.9, "y": 4.15 },
-      { "id": "aisle-back-2", "kind": "corridor", "x": 7.1, "y": 1.95 },
-      { "id": "aisle-back-1", "kind": "corridor", "x": 4.5, "y": 1.95 },
-      { "id": "aisle-back-0", "kind": "corridor", "x": 1.9, "y": 1.95 },
-      { "id": "standby-1", "kind": "standby", "x": 6.2, "y": 8.85 },
-      { "id": "standby-2", "kind": "standby", "x": 8.1, "y": 8.8 },
-      { "id": "standby-3", "kind": "standby", "x": 10.0, "y": 8.75 },
-      { "id": "desk-main", "kind": "desk", "x": 1.9, "y": 2.3 },
-      { "id": "desk-sub1", "kind": "desk", "x": 4.5, "y": 2.3 },
-      { "id": "desk-sub2", "kind": "desk", "x": 7.1, "y": 2.3 },
-      { "id": "desk-sub3", "kind": "desk", "x": 1.9, "y": 4.65 },
-      { "id": "desk-sub4", "kind": "desk", "x": 4.5, "y": 4.65 },
-      { "id": "desk-sub5", "kind": "desk", "x": 7.1, "y": 4.65 }
+      {"id": "entrance", "kind": "entrance", "x": 12.95, "y": 11.15},
+      {"id": "foyer-east", "kind": "corridor", "x": 12.1, "y": 11.9},
+      {"id": "foyer-junction", "kind": "corridor", "x": 8.84, "y": 11.9},
+      {"id": "foyer-bay-1", "kind": "corridor", "x": 6.04, "y": 11.9},
+      {"id": "foyer-bay-2", "kind": "corridor", "x": 7.56, "y": 11.9},
+      {"id": "foyer-bay-3", "kind": "corridor", "x": 10.26, "y": 11.9},
+      {"id": "corridor-central-south", "kind": "corridor", "x": 8.84, "y": 9.16},
+      {"id": "corridor-central-mid", "kind": "corridor", "x": 8.84, "y": 6.31},
+      {"id": "corridor-central-north", "kind": "corridor", "x": 8.84, "y": 3.46},
+      {"id": "aisle-front-west", "kind": "corridor", "x": 7.92, "y": 8.5},
+      {"id": "aisle-front-east", "kind": "corridor", "x": 9.75, "y": 8.5},
+      {"id": "aisle-mid-west", "kind": "corridor", "x": 7.92, "y": 5.65},
+      {"id": "aisle-mid-east", "kind": "corridor", "x": 9.75, "y": 5.65},
+      {"id": "aisle-back-west", "kind": "corridor", "x": 7.92, "y": 2.8},
+      {"id": "aisle-back-east", "kind": "corridor", "x": 9.75, "y": 2.8},
+      {"id": "central-crossing", "kind": "corridor", "x": 8.84, "y": 5.65},
+      {"id": "standby-1", "kind": "standby", "x": 6.04, "y": 11.22},
+      {"id": "standby-2", "kind": "standby", "x": 7.56, "y": 11.22},
+      {"id": "standby-3", "kind": "standby", "x": 10.26, "y": 11.22},
+      {"id": "desk-main", "kind": "desk", "x": 6.55, "y": 2.8},
+      {"id": "desk-sub1", "kind": "desk", "x": 11.05, "y": 2.8},
+      {"id": "desk-sub2", "kind": "desk", "x": 6.55, "y": 5.65},
+      {"id": "desk-sub3", "kind": "desk", "x": 11.05, "y": 5.65},
+      {"id": "desk-sub4", "kind": "desk", "x": 6.55, "y": 8.5},
+      {"id": "desk-sub5", "kind": "desk", "x": 11.05, "y": 8.5}
     ],
     "edges": [
-      { "from": "entrance", "to": "foyer-spine-3" },
-      { "from": "foyer-spine-3", "to": "corridor-south" },
-      { "from": "corridor-south", "to": "foyer-spine-2" },
-      { "from": "foyer-spine-2", "to": "foyer-spine-1" },
-      { "from": "corridor-south", "to": "corridor-east-mid" },
-      { "from": "corridor-east-mid", "to": "corridor-east-back" },
-      { "from": "corridor-east-mid", "to": "aisle-mid-2" },
-      { "from": "aisle-mid-2", "to": "aisle-mid-1" },
-      { "from": "aisle-mid-1", "to": "aisle-mid-0" },
-      { "from": "corridor-east-back", "to": "aisle-back-2" },
-      { "from": "aisle-back-2", "to": "aisle-back-1" },
-      { "from": "aisle-back-1", "to": "aisle-back-0" },
-      { "from": "foyer-spine-1", "to": "standby-1" },
-      { "from": "foyer-spine-2", "to": "standby-2" },
-      { "from": "foyer-spine-3", "to": "standby-3" },
-      { "from": "aisle-back-0", "to": "desk-main" },
-      { "from": "aisle-back-1", "to": "desk-sub1" },
-      { "from": "aisle-back-2", "to": "desk-sub2" },
-      { "from": "aisle-mid-0", "to": "desk-sub3" },
-      { "from": "aisle-mid-1", "to": "desk-sub4" },
-      { "from": "aisle-mid-2", "to": "desk-sub5" }
+      {"from": "entrance", "to": "foyer-east"},
+      {"from": "foyer-east", "to": "foyer-bay-3"},
+      {"from": "foyer-bay-3", "to": "foyer-junction"},
+      {"from": "foyer-junction", "to": "foyer-bay-2"},
+      {"from": "foyer-bay-2", "to": "foyer-bay-1"},
+      {"from": "foyer-junction", "to": "corridor-central-south"},
+      {"from": "corridor-central-south", "to": "corridor-central-mid"},
+      {"from": "corridor-central-mid", "to": "central-crossing"},
+      {"from": "central-crossing", "to": "corridor-central-north"},
+      {"from": "corridor-central-north", "to": "aisle-back-west"},
+      {"from": "corridor-central-north", "to": "aisle-back-east"},
+      {"from": "central-crossing", "to": "aisle-mid-west"},
+      {"from": "central-crossing", "to": "aisle-mid-east"},
+      {"from": "corridor-central-south", "to": "aisle-front-west"},
+      {"from": "corridor-central-south", "to": "aisle-front-east"},
+      {"from": "foyer-bay-1", "to": "standby-1"},
+      {"from": "foyer-bay-2", "to": "standby-2"},
+      {"from": "foyer-bay-3", "to": "standby-3"},
+      {"from": "aisle-back-west", "to": "desk-main"},
+      {"from": "aisle-back-east", "to": "desk-sub1"},
+      {"from": "aisle-mid-west", "to": "desk-sub2"},
+      {"from": "aisle-mid-east", "to": "desk-sub3"},
+      {"from": "aisle-front-west", "to": "desk-sub4"},
+      {"from": "aisle-front-east", "to": "desk-sub5"}
     ]
   },
   "seats": [
-    {
-      "id": "main",
-      "role": "main",
-      "species": "capybara",
-      "cell": { "x": 1.9, "y": 2.3 },
-      "desk": { "x": 1.05, "y": 2.66, "width": 1.7, "depth": 0.66, "height": 0.62 }
-    },
-    {
-      "id": "sub1",
-      "role": "sub",
-      "species": "owl",
-      "cell": { "x": 4.5, "y": 2.3 },
-      "desk": { "x": 3.65, "y": 2.66, "width": 1.7, "depth": 0.66, "height": 0.62 }
-    },
-    {
-      "id": "sub2",
-      "role": "sub",
-      "species": "beaver",
-      "cell": { "x": 7.1, "y": 2.3 },
-      "desk": { "x": 6.25, "y": 2.66, "width": 1.7, "depth": 0.66, "height": 0.62 }
-    },
-    {
-      "id": "sub3",
-      "role": "sub",
-      "species": "fox",
-      "cell": { "x": 1.9, "y": 4.65 },
-      "desk": { "x": 1.05, "y": 5.01, "width": 1.7, "depth": 0.66, "height": 0.62 }
-    },
-    {
-      "id": "sub4",
-      "role": "sub",
-      "species": "frog",
-      "cell": { "x": 4.5, "y": 4.65 },
-      "desk": { "x": 3.65, "y": 5.01, "width": 1.7, "depth": 0.66, "height": 0.62 }
-    },
-    {
-      "id": "sub5",
-      "role": "sub",
-      "species": "duck",
-      "cell": { "x": 7.1, "y": 4.65 },
-      "desk": { "x": 6.25, "y": 5.01, "width": 1.7, "depth": 0.66, "height": 0.62 }
-    }
+    {"id": "main", "role": "main", "species": "capybara", "cell": {"x": 6.55, "y": 2.8}, "desk": {"x": 5.4, "y": 3.28, "width": 2.3, "depth": 0.88, "height": 0.89}},
+    {"id": "sub1", "role": "sub", "species": "owl", "cell": {"x": 11.05, "y": 2.8}, "desk": {"x": 9.9, "y": 3.28, "width": 2.3, "depth": 0.88, "height": 0.89}},
+    {"id": "sub2", "role": "sub", "species": "beaver", "cell": {"x": 6.55, "y": 5.65}, "desk": {"x": 5.4, "y": 6.13, "width": 2.3, "depth": 0.88, "height": 0.89}},
+    {"id": "sub3", "role": "sub", "species": "fox", "cell": {"x": 11.05, "y": 5.65}, "desk": {"x": 9.9, "y": 6.13, "width": 2.3, "depth": 0.88, "height": 0.89}},
+    {"id": "sub4", "role": "sub", "species": "frog", "cell": {"x": 6.55, "y": 8.5}, "desk": {"x": 5.4, "y": 8.98, "width": 2.3, "depth": 0.88, "height": 0.89}},
+    {"id": "sub5", "role": "sub", "species": "duck", "cell": {"x": 11.05, "y": 8.5}, "desk": {"x": 9.9, "y": 8.98, "width": 2.3, "depth": 0.88, "height": 0.89}}
   ],
   "actors": {
     "capybara": {

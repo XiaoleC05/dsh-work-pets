@@ -77,7 +77,7 @@ test('optional backdrop, foreground and actor clips pass validation and are inli
 
 test('the bundle ships two room layers, six painted desks and nine poses per species', () => {
   const entries = collectArtEntries(shippedManifest)
-  assert.equal(entries.length, 62)
+  assert.equal(entries.length, 63)
   assert.equal(new Set(entries.map(entry => entry.path)).size, entries.length)
   assert.deepEqual(entries.map(entry => entry.role).slice(0, 8), ['backdrop', 'foreground', ...Array(6).fill('desk')])
   for (const [species, actor] of Object.entries(shippedManifest.actors)) {
@@ -92,7 +92,7 @@ test('the shipped drawings match their editable source and do not load external 
   const art = generateArt(shippedManifest)
   for (const [path, drawing] of art) {
     assert.equal(readFileSync(join(root, 'assets', path), 'utf8'), drawing, path)
-    const viewBox = path.startsWith('stage/') ? '0 0 960 560' : '0 0 86 110'
+    const viewBox = path.startsWith('stage/') ? '0 0 940 700' : '0 0 86 110'
     assert.ok(drawing.includes('viewBox="' + viewBox + '"'), path)
     assert.equal(/<(?:image|script|foreignObject)\b|\son[a-z]+\s*=|https?:\/\/(?!www\.w3\.org\/2000\/svg")/i.test(drawing), false, path)
   }

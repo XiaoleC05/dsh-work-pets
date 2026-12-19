@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { polygonPoints, projectPoint, projectRect } from '../src/shared/iso.js'
+import { groundDepthFromY, polygonPoints, projectPoint, projectRect } from '../src/shared/iso.js'
 
 const projection = { tileWidth: 72, tileHeight: 36, originX: 480, originY: 132, elevation: 45 }
 
@@ -44,4 +44,14 @@ test('polygonPoints keeps subpixel precision for smooth 2.5D geometry', () => {
     polygonPoints([{ x: 465.64, y: 207.56 }, { x: 480.04, y: 132.05 }], 1),
     '465.6,207.6 480.0,132.1',
   )
+})
+
+test('front projection keeps desk rows aligned and shares its depth with travel', () => {
+  const front = { mode: 'front', tileWidth: 60, tileHeight: 52, originX: 30, originY: 42, elevation: 45 }
+  const left = projectPoint({ x: 6.55, y: 2.8 }, front)
+  const right = projectPoint({ x: 11.05, y: 2.8 }, front)
+  assert.deepEqual(left, { x: 423, y: 187.6, depth: 2.8 })
+  assert.deepEqual(right, { x: 693, y: left.y, depth: left.depth })
+  assert.equal(groundDepthFromY(right.y, front), right.depth)
+  assert.equal(groundDepthFromY(168, projection), 2)
 })

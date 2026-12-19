@@ -1,4 +1,4 @@
-# 架构说明（0.5.0）
+# 架构说明（0.6.2）
 
 本文描述模块边界、数据流、调度、运动状态机和测试。美术源文件和图层约定见 [美术契约](ART-CONTRACT.md)。
 
@@ -21,14 +21,14 @@ DSH 会话/状态源 ──► office-store.js ──► office 快照 {busy, pl
 
 - **宿主端**只有投影模块 `src/host/office-projection.js`，无 UI、无网络。
 - **客户端**由 `src/client/client-runtime.js` 作为唯一入口，打包器自动收集可达的具名导入模块，生成单文件 `client.js`。
-- **界面美术**由清单提供房间底图、桌子、透明前景和角色姿态。世界深度排序、走廊图和宿主投影版本保持不变。
+- **界面美术**由清单提供房间底图、桌子、共享椅子、透明前景和角色姿态。0.6.0 使用正视投影和新的走廊图，宿主会话投影仍为 v3。
 
 ## 2. 目录与模块
 
 | 区域 | 文件 | 职责 |
 |---|---|---|
 | 宿主 | `src/host/office-projection.js` | 事件 → `workPets` 投影 v3；白名单字段；统计、等待类型、缓存 |
-| 共享 | `src/shared/iso.js` | 等距投影与矩形/多边形投影 |
+| 共享 | `src/shared/iso.js` | 正视和等距投影、矩形四角与深度计算 |
 | 共享 | `src/shared/scene.js` | manifest v3 严格校验、美术槽与素材引用收集 |
 | 客户端-基础 | `session-panel.js`、`agent-tree.js`、`office-controller.js` | 工作区/会话快照、根与子智能体树、右侧栏开关与页签控制器 |
 | 客户端-状态 | `seat-plan.js`、`office-store.js`、`motion.js` | 纯动作派生与等待类型；placement/persona 调度；office 快照与提醒；动作映射、完成判定、结果压缩 |
@@ -49,7 +49,7 @@ DSH 会话/状态源 ──► office-store.js ──► office 快照 {busy, pl
 - 每个模块生成独立 factory 作用域（`__wp_define` / `__wp_require`），缺失导出与重复导出在构建期以 `文件:行` 报错。
 - React 只由外层 `require('react')` 注入一次，模块内不可导入 React。
 - LF 与 CRLF 检出生成逐字节一致的客户端。构建日志列出当前模块顺序。
-- 构建前 `check-assets.mjs` 校验 manifest v3、62 个正式美术引用和 3 MiB 素材预算。
+- 构建前 `check-assets.mjs` 校验 manifest v3、63 个正式美术引用和 3 MiB 素材预算。
 
 ## 3. 投影 v3 与隐私边界
 
@@ -74,7 +74,7 @@ DSH 会话/状态源 ──► office-store.js ──► office 快照 {busy, pl
 
 1. `activityOf(status, view)`：派生 `{active, action, waiting, parallel, turnId, since, ended, waitKind, callCount, failedCount, hostTurn, step, stepCount, stepSince}`。`action`：waiting → `wait`；running 且投影尚未 active → `preparing`；工具类别映射 `terminal/write/read/net/work`，否则 `think`/`work`。
 2. `planPlacements(previous, candidates, standbySlots)`：
-   - 根在 `office-store` 单独固定到 `main`，子候选按顺序入六个子工位（`sub1..sub5`）。
+   - 根在 `office-store` 单独固定到 `main`，子候选按顺序入五个子工位（`sub1..sub5`）。
    - 上一轮 `standby` 中仍活跃的人保持槽位；队列 = 上一轮 `standbyOrder` 余下 + 上一轮 `overflow` + 新候选（去重、保持顺序）。
    - 空出的工位由队列队首晋升；空出的候场槽由队列顺序补入；队尾剩余进 `overflow`。已在座者不换桌；返回 `{seats, standby, standbyOrder, overflow}`，不修改输入。
    - `standbySlots` 默认由 manifest 的 `navigation.nodes.filter(kind === 'standby')` 顺序派生。
@@ -87,7 +87,7 @@ DSH 会话/状态源 ──► office-store.js ──► office 快照 {busy, pl
 
 ## 5. 寻路与舞台对象
 
-- `assets/manifest.json` v3 的 `navigation`：`entrance` + 12 个走廊 + 3 个候场 + 6 个工位 = 22 节点；21 条无向边。校验强制从入口 BFS 全部可达、无自环/重复边、desk 节点坐标等于 `seats[].cell`、standby 槽位由节点派生。
+- `assets/manifest.json` v3 的 `navigation`：`entrance` + 15 个走廊 + 3 个候场 + 6 个工位 = 25 节点；24 条无向边。校验强制从入口 BFS 全部可达、无自环/重复边、desk 节点坐标等于 `seats[].cell`、standby 槽位由节点派生。
 - `compileNavigation` 计算无向边权（两端投影的逻辑屏幕长度）；`shortestPath` 为稠密 Dijkstra，等成本按节点 id 序列稳定打破；`planTravel` 把 placement 解析为图端点，工位若 `seat.cell` 与图节点不一致时在首/尾补点；返回的 `from/to` 是图节点 id。
 - 时长 `clamp(round(lengthPx * 1.5), 520, 1300)`；同 placement 为单点零时长；`routePointAt` 按累计屏幕弧长取点；`routeKeyframes` 相对基准点（入场/晋升 `route.to`，离场 `route.from`）生成 WAAPI `translate3d` 关键帧。
 - `buildStageObjects(manifest, plan, items, speciesById)`：
@@ -133,6 +133,8 @@ DSH 会话/状态源 ──► office-store.js ──► office 快照 {busy, pl
 
 ## 7. 值班台与快捷键
 
+- `OfficeTab` 通过右栏服务打开原生全屏。舞台上限 940px。内容宽度达到 1232px 时，舞台与值班台并排，间隔 20px。700px 至 1232px 之间，值班台在舞台下方分两列布局。所有宽度的名册可单独滚动，键盘 Home/End 可到达首尾行。
+- 标题使用 `placements.seats`、`standbyOrder` 和 `overflow` 统计在座、候场和候补人数。候补数归零后该项消失。提示框打开时观察锚点和舞台尺寸，祖先容器滚动时收起，卸载时取消观察和监听。
 - `summarizeDuty(office, noticeCount)`：遍历 `office.busy`，`waiting=activity.waiting`，`working` 为其余；`recent` 截断为 0–3 的完成提醒数；纯函数。
 - `buildRoster(office)`：有 `placements` 时按 `seats main→sub1..5 → standbyOrder → overflow → 剩余 busy` 排；行 `{id, agent, activity, seatId, spotId, placement}`；无视旧 `office.overflow` 与 `placements` 叠加。无 `placements` 的旧快照走兼容分支。`filterRoster` 将查询做 NFKC+trim+lowercase，对名称 `includes`。
 - `DutyRoster`：受控过滤/搜索/roving 焦点在组件内；`nameOf` 接收 row；`/` 在名册非输入区聚焦其搜索框；搜索非空时 Esc 清空并消费事件；行离场时焦点按同索引后继/前驱/标题兜底迁移。

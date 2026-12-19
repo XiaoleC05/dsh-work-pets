@@ -16,13 +16,14 @@ export function generateArt(manifest) {
   const stage = drawStage(manifest)
   const paths = manifest.stage.art ?? {}
   const art = new Map([[paths.backdrop, stage.backdrop], [paths.foreground, stage.foreground]])
+  if (paths.chair) art.set(paths.chair, stage.chair)
   for (const [seat, image] of Object.entries(stage.desks)) art.set(paths.desks?.[seat], image)
   for (const [species, actor] of Object.entries(manifest.actors)) {
     for (const action of ACTION_NAMES) {
       art.set(actor.art?.clips[action], drawActor(species, actor.tone, action))
     }
   }
-  const expected = 2 + manifest.seats.length + Object.keys(manifest.actors).length * ACTION_NAMES.length
+  const expected = 2 + (paths.chair ? 1 : 0) + manifest.seats.length + Object.keys(manifest.actors).length * ACTION_NAMES.length
   const refs = collectAssetRefs(manifest)
   if (art.size !== expected || art.size !== refs.length
     || [...art.keys()].some(path => typeof path !== 'string' || !path.endsWith('.svg') || !refs.includes(path))) {
