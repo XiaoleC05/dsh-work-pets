@@ -83,6 +83,14 @@ export const OFFICE_CSS = `
 .wp-desk-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:block}
 .wp-chair{position:absolute;overflow:hidden;pointer-events:none;user-select:none}
 .wp-screen{position:absolute;overflow:hidden;pointer-events:none;user-select:none}
+.wp-screen-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0 0}
+.wp-screen-card{display:flex;align-items:center;gap:8px;min-width:0;width:100%;padding:5px 6px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;text-align:left;cursor:pointer}
+.wp-screen-card:focus-visible{outline:2px solid var(--dsw-alias-brand-primary, var(--dsw-alias-state-business-primary));outline-offset:2px}
+.wp-screen-card-screen{flex:none;width:76px;height:41px;border-radius:4px;overflow:hidden}
+.wp-screen-card-screen svg{display:block;width:100%;height:100%}
+.wp-screen-card-text{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:12px;line-height:16px}
+.wp-screen-card-text strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wp-screen-card-text span{color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wp-screen svg{display:block;width:100%;height:100%}
 .wp-chair-art{position:absolute;display:block;max-width:none;pointer-events:none;user-select:none}
 .wp-zone-chip{position:absolute;display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:999px;background:rgba(255,251,246,.86);border:1px solid rgba(120,90,62,.13);box-shadow:0 2px 8px rgba(72,49,31,.08);color:#6d5846;font-size:11px;font-weight:600;line-height:16px;letter-spacing:.02em;white-space:nowrap;pointer-events:none;transform:translateY(-50%)}

@@ -4,7 +4,7 @@ import { childAddress } from './agent-tree.js'
 import { createOfficeStore, mergeCompletionNotices, pruneCompletionNotices, shouldOfferSessionJump, shouldShowCompletionNotice } from './office-store.js'
 import { createTooltip } from './tooltip.js'
 import { groundDepthFromY, polygonPoints, projectPoint, projectRect } from '../shared/iso.js'
-import { STAGE_SPRITE, actorArtPath, actorStageBounds, buildStageObjects, compactTouchPads, depthZIndex, deskDepth, deskScreenRect, fitStageScale, placeStageLabels } from './stage-model.js'
+import { STAGE_SPRITE, TWO_LINE_MIN_WIDTH, actorArtPath, actorStageBounds, buildStageObjects, compactTouchPads, depthZIndex, deskDepth, deskScreenRect, fitStageScale, placeStageLabels } from './stage-model.js'
 import { compileNavigation, planTravel, routeKeyframes, routePointAt } from './navigation.js'
 import { createDetailComponents } from './detail-card.js'
 import { formatDuration } from './constants.js'
@@ -1494,6 +1494,31 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
       })
     })
 
+    // 窄栏里舞台屏幕太小，在舞台下方按工位列出可读的屏幕卡片。
+    const seatedActors = stageObjects.filter(object => object.kind === 'actor' && object.placement?.kind === 'seat')
+    const narrowScreens = SCENE_W * scale < TWO_LINE_MIN_WIDTH && seatedActors.length > 0
+      ? h('section', { key: 'screens', className: 'wp-screen-cards', 'aria-label': t('screensTitle') },
+        ...seatedActors.map(object => {
+          const item = object.item
+          const action = screenActionOf(item)
+          const name = agentName(item.agent, t)
+          const actionText = t(action)
+          const waitKind = waitKindText(item.activity || {}, t)
+          const summary = actionText + (waitKind ? ' · ' + waitKind : '')
+          return h('button', {
+            key: object.key, type: 'button', className: 'wp-screen-card',
+            onClick: event => selectAgent(object.agentId, event.currentTarget),
+            'aria-label': name + ' — ' + summary,
+          },
+          h('span', { className: 'wp-screen-card-screen' },
+            h('svg', { viewBox: '0 0 76 41', preserveAspectRatio: 'none', focusable: 'false', 'aria-hidden': 'true' },
+              screenShapes(action, actionText))),
+          h('span', { className: 'wp-screen-card-text' },
+            h('strong', null, name),
+            h('span', null, summary)))
+        }))
+      : null
+
     const artBackdrop = STAGE.art?.backdrop ?? null
     const artForeground = STAGE.art?.foreground ?? null
     const hasBackdrop = Boolean(artBackdrop)
@@ -1675,7 +1700,8 @@ export function createOfficeClient(React, MANIFEST, ASSET_IMAGES, zh, en) {
           foregroundSrc ? h('img', { className: 'wp-stage-foreground', src: foregroundSrc, alt: '', draggable: false }) : null)),
       scale < 0.46 && signedZones.length > 0
         ? h('div', { className: 'wp-room-key' }, ...signedZones.map(zone =>
-          h('span', { key: zone.id }, t(zone.labelKey)))) : null),
+          h('span', { key: zone.id }, t(zone.labelKey)))) : null,
+      narrowScreens),
     h('aside', { className: 'wp-duty-column', 'aria-label': t('dutyTitle') },
     h('div', { key: 'console-head', className: 'wp-office-console-head' },
       h('h2', null, t('dutyTitle')),

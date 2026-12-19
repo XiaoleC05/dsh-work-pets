@@ -393,6 +393,7 @@ export function summarizeSmoke(observed = {}) {
   eq('every occupied desk shows its nameplate at every width', layout.deskNameplates, '6,6,6')
   eq('painted nameplates cover their own click targets', layout.nameplatesAligned, true)
   eq('wide nameplates show the current work on a second line', layout.twoLine, 9)
+  eq('narrow panes list each desk screen under the room', layout.screenCards, '6,0,0')
   eq('wide roster stays compact with the activity heading visible', layout.activityInView, true)
   eq('narrow pane shows recent activity before the roster', layout.compactActivity, true)
   eq('narrow pane identifies all four areas', layout.compactZones, true)
@@ -888,6 +889,9 @@ function installPageHarness() {
     focusActor.click()
     await openDetail('hotel')
     await closeDetail('hotel')
+    // 关闭详情时焦点恢复会把面板滚回角色，滚动会撤回提示框；重新聚焦一次再检查。
+    focusActor.blur()
+    focusActor.focus({ preventScroll: true })
     await waitFor(() => tooltip()?.style.visibility === 'visible', 'keyboard tooltip')
     await theme('dark', wideWidth)
     await waitForLayout()
@@ -909,6 +913,7 @@ function installPageHarness() {
     const widthsOkay = []
     const configurations = []
     const deskNameplates = []
+    const screenCards = []
     for (const width of widths) {
       await fitPane(width)
       const scene = q('.wp-office-scene')
@@ -920,6 +925,7 @@ function installPageHarness() {
       })
       widthsOkay.push(scene.scrollWidth <= scene.clientWidth + 1)
       deskNameplates.push(qsa('.wp-actor-label[data-nameplate-hit="desk"]').length)
+      screenCards.push(qsa('.wp-screen-card').length)
     }
     const zoneSigns = qsa('.wp-room-sign').filter(el => el.getBoundingClientRect().width > 0)
       .map(el => el.dataset.zone).join(',')
@@ -978,7 +984,8 @@ function installPageHarness() {
       stacked: configurations.slice(0, 2).every(layout => layout.stacked),
       sideBySide: configurations[2].sideBySide, zoneSigns, fullscreen,
       noOverflow: widthsOkay.every(Boolean), themeContrast, widths,
-      deskNameplates: deskNameplates.join(','), nameplatesAligned, twoLine, activityInView, rosterEndReachable,
+      deskNameplates: deskNameplates.join(','), nameplatesAligned, twoLine, screenCards: screenCards.join(','),
+      activityInView, rosterEndReachable,
       compactActivity, compactZones, queueShown, standbyPlates, roomSizes, tooltipFollows, tooltipWithdraws,
     }
   }

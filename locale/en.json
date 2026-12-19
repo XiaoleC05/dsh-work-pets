@@ -45,6 +45,7 @@
   "endedCancelled": "Cancelled",
   "endedBlocked": "Blocked",
   "animal_marvis": "Marvis",
+  "screensTitle": "Desk screens",
   "preparing": "Preparing status",
   "projectionError": "Some agent details are unavailable.",
   "detailTodos": "Tasks {done}/{total}",

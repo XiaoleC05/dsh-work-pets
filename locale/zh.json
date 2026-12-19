@@ -45,6 +45,7 @@
   "endedCancelled": "已取消",
   "endedBlocked": "被阻止",
   "animal_marvis": "马维斯",
+  "screensTitle": "工位屏幕",
   "preparing": "正在同步任务状态",
   "projectionError": "部分智能体状态暂时不可用。",
   "detailTodos": "待办 {done}/{total}",
