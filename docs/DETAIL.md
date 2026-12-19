@@ -1,1 +1,1 @@
-![Isometric office with six desks, a standby area and six animal characters](preview.svg)
+![Office with a tea room, gym, lounge, six desks and a standby area](preview.svg)

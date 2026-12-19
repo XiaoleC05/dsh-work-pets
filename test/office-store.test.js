@@ -184,7 +184,8 @@ test('store plans seats, standby lobby, overflow and stable personas', () => {
   assert.deepEqual(first.placements.standbyOrder, ['c6', 'c7', 'c8'])
   assert.deepEqual(first.placements.overflow, ['c9'])
   assert.deepEqual(Object.fromEntries(first.personas), {
-    c1: 'owl', c2: 'beaver', c3: 'fox', c4: 'frog', c5: 'duck', c6: 'owl', c7: 'beaver', c8: 'fox', c9: 'frog',
+    c1: 'marvis', c2: 'marvis', c3: 'marvis', c4: 'marvis', c5: 'marvis',
+    c6: 'marvis', c7: 'marvis', c8: 'marvis', c9: 'marvis',
   })
   assert.equal(office.getSnapshot(), first)
 
@@ -201,8 +202,8 @@ test('store plans seats, standby lobby, overflow and stable personas', () => {
   assert.deepEqual(next.placements.standby, { 'standby-1': 'c9', 'standby-2': 'c7', 'standby-3': 'c8' })
   assert.deepEqual(next.placements.standbyOrder, ['c7', 'c8', 'c9'])
   assert.deepEqual(next.placements.overflow, [])
-  assert.equal(next.personas.get('c6'), 'owl', 'promotion never changes an agent persona')
-  assert.equal(next.personas.get('c9'), 'frog')
+  assert.equal(next.personas.get('c6'), 'marvis', 'promotion never changes an agent persona')
+  assert.equal(next.personas.get('c9'), 'marvis')
   assert.equal(next.overflow.length, 0)
 })
 

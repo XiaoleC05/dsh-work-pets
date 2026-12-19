@@ -5,6 +5,7 @@
 
 export const MANIFEST_VERSION = 3
 export const SCENE_STYLE = 'isometric-2.5d'
+export const FRONT_SCENE_STYLE = 'front-2.5d'
 export const ACTION_NAMES = ['think', 'read', 'write', 'terminal', 'net', 'work', 'wait', 'cheer', 'fail']
 export const ASSET_MIME = {
   '.webp': 'image/webp',
@@ -256,6 +257,7 @@ export function collectArtEntries(manifest) {
     const path = art?.desks?.[seatId]
     if (typeof path === 'string' && path !== '') entries.push({ path, role: 'desk', owner: `desk:${seatId}` })
   }
+  if (typeof art?.chair === 'string' && art.chair !== '') entries.push({ path: art.chair, role: 'chair', owner: 'stage' })
   for (const [species, actor] of Object.entries(manifest?.actors ?? {})) {
     const clips = actor?.art?.clips
     if (!sceneIsRecord(clips)) continue
@@ -281,7 +283,9 @@ export function validateManifest(manifest) {
   if (!sceneIsRecord(manifest)) return { ok: false, errors: ['manifest: not an object'] }
   sceneKeys(manifest, ['version', 'style', 'stage', 'zones', 'entrance', 'navigation', 'seats', 'actors'], 'manifest', errors)
   if (manifest.version !== MANIFEST_VERSION) errors.push(`manifest.version: must be ${MANIFEST_VERSION}`)
-  if (manifest.style !== SCENE_STYLE) errors.push(`manifest.style: must be ${SCENE_STYLE}`)
+  if (![SCENE_STYLE, FRONT_SCENE_STYLE].includes(manifest.style)) {
+    errors.push(`manifest.style: must be ${SCENE_STYLE} or ${FRONT_SCENE_STYLE}`)
+  }
 
   const stage = manifest.stage
   const world = { columns: 0, rows: 0 }
@@ -303,7 +307,11 @@ export function validateManifest(manifest) {
     if (!sceneIsRecord(projection)) {
       errors.push('stage.projection: not an object')
     } else {
-      sceneKeys(projection, ['tileWidth', 'tileHeight', 'originX', 'originY', 'elevation'], 'stage.projection', errors)
+      sceneKeys(projection, ['mode', 'tileWidth', 'tileHeight', 'originX', 'originY', 'elevation'], 'stage.projection', errors)
+      if (projection.mode !== undefined && projection.mode !== 'front') errors.push('stage.projection.mode: unknown mode')
+      if ((manifest.style === FRONT_SCENE_STYLE) !== (projection.mode === 'front')) {
+        errors.push('stage.projection.mode: must match the scene style')
+      }
       for (const field of ['tileWidth', 'tileHeight', 'elevation']) {
         if (!sceneIsPositive(projection[field])) errors.push(`stage.projection.${field}: must be positive`)
       }
@@ -314,9 +322,10 @@ export function validateManifest(manifest) {
     if (stage.art !== undefined) {
       if (!sceneIsRecord(stage.art)) errors.push('stage.art: not an object')
       else {
-        sceneKeys(stage.art, ['backdrop', 'foreground', 'desks'], 'stage.art', errors)
+        sceneKeys(stage.art, ['backdrop', 'foreground', 'chair', 'desks'], 'stage.art', errors)
         sceneAssetPath(stage.art.backdrop, 'stage.art.backdrop', errors)
         sceneAssetPath(stage.art.foreground, 'stage.art.foreground', errors)
+        sceneAssetPath(stage.art.chair, 'stage.art.chair', errors)
         if (stage.art.desks !== undefined) {
           if (!sceneIsRecord(stage.art.desks)) errors.push('stage.art.desks: not an object')
           else {
@@ -355,7 +364,6 @@ export function validateManifest(manifest) {
   if (!Array.isArray(manifest.seats) || manifest.seats.length !== SCENE_SEAT_IDS.length) {
     errors.push(`seats: must contain exactly ${SCENE_SEAT_IDS.length} entries`)
   } else {
-    const speciesSet = new Set()
     manifest.seats.forEach((seat, index) => {
       const at = `seats[${index}]`
       if (!sceneIsRecord(seat)) {
@@ -365,8 +373,7 @@ export function validateManifest(manifest) {
       sceneKeys(seat, ['id', 'role', 'species', 'cell', 'desk'], at, errors)
       if (seat.id !== SCENE_SEAT_IDS[index]) errors.push(`${at}.id: expected ${SCENE_SEAT_IDS[index]}`)
       if (seat.role !== (seat.id === 'main' ? 'main' : 'sub')) errors.push(`${at}.role: must match seat id`)
-      if (!sceneIsText(seat.species) || speciesSet.has(seat.species)) errors.push(`${at}.species: missing or duplicate`)
-      else speciesSet.add(seat.species)
+      if (!sceneIsText(seat.species)) errors.push(`${at}.species: required`)
       scenePoint(seat.cell, world, `${at}.cell`, errors)
       if (!sceneIsRecord(seat.desk)) {
         errors.push(`${at}.desk: not an object`)

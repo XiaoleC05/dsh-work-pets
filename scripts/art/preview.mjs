@@ -1,4 +1,4 @@
-import { STAGE_SPRITE, actorAnchor, actorDepth, deskDepth } from '../../src/client/stage-model.js'
+import { STAGE_SPRITE, actorAnchor, actorDepth, chairPlacement, deskDepth } from '../../src/client/stage-model.js'
 import { projectPoint } from '../../src/shared/iso.js'
 import { ACTOR_WIDTH, ACTOR_HEIGHT } from './actors.mjs'
 import { box, gradient, group, ink, px, svg, tag } from './svg.mjs'
@@ -22,32 +22,51 @@ export function drawPreview(manifest, art) {
   }
   const actions = ['terminal', 'read', 'wait', 'write', 'net', 'work']
   manifest.seats.forEach((seat, i) => {
-    layers.push({ depth: deskDepth(seat), image: artwork(art.get(scene.desks[seat.id]), 'desk-' + i + '-') })
-    paintActor(seat.species, actions[i], 'seated-' + i + '-', actorAnchor(seat, manifest.stage.projection), actorDepth(seat))
+    const projection = manifest.stage.projection
+    if (scene.chair) {
+      const chair = chairPlacement(seat, projection)
+      layers.push({
+        depth: chair.depth,
+        image: group(artwork(art.get(scene.chair), 'chair-' + i + '-'), {
+          transform: 'translate(' + px(chair.left) + ' ' + px(chair.top) + ')',
+        }),
+      })
+    }
+    layers.push({ depth: deskDepth(seat, projection), image: artwork(art.get(scene.desks[seat.id]), 'desk-' + i + '-') })
+    paintActor(seat.species, actions[i], 'seated-' + i + '-', actorAnchor(seat, projection), actorDepth(seat, projection))
   })
+  const onlySpecies = Object.keys(manifest.actors)[0]
   manifest.navigation.nodes.filter(node => node.kind === 'standby').forEach((node, i) => {
-    paintActor(['frog', 'owl', 'duck'][i], ['think', 'read', 'work'][i], 'waiting-' + i + '-',
-      projectPoint({ ...node, z: 0 }, manifest.stage.projection), node.x + node.y + 0.02)
+    const point = projectPoint(node, manifest.stage.projection)
+    paintActor(onlySpecies, ['think', 'read', 'work'][i], 'waiting-' + i + '-', point, point.depth + 0.02)
   })
   const stage = artwork(art.get(scene.backdrop), 'room-')
     + layers.sort((a, b) => a.depth - b.depth).map(layer => layer.image).join('')
     + artwork(art.get(scene.foreground), 'foreground-')
   const cast = ['think', 'read', 'terminal', 'net', 'wait', 'cheer']
-  const details = Object.keys(manifest.actors).map((species, i) => {
-    const path = manifest.actors[species].art.clips[cast[i]]
-    const x = 463 + (i % 2) * 75
+  const detailStart = 425
+  const details = cast.map((action, i) => {
+    const species = onlySpecies
+    const path = manifest.actors[species].art.clips[action]
+    const x = detailStart + (i % 2) * 88
     const y = 32 + Math.floor(i / 2) * 79
-    return box(x, y, 69, 75, 12, '#fbefd9', { 'fill-opacity': 0.65 })
+    return box(x, y, 81, 75, 8, '#414641', { stroke: '#756c5c', 'stroke-width': 0.75 })
       + group(artwork(art.get(path), 'cast-' + i + '-'), {
-        transform: 'translate(' + (x + 6) + ' ' + (y + 1) + ') scale(.65)',
+        transform: 'translate(' + (x + 13) + ' ' + (y + 1) + ') scale(.65)',
       })
   }).join('')
+  const stageScale = Math.min(389 / manifest.stage.width, 264 / manifest.stage.height)
+  const stageWidth = manifest.stage.width * stageScale
+  const stageHeight = manifest.stage.height * stageScale
+  const stageX = 28 + (364 - stageWidth) / 2
+  const stageY = (300 - stageHeight) / 2
   return svg(640, 300,
-    gradient('linearGradient', 'preview-ground', { x2: '100%', y2: '100%' }, [['0%', '#f7ead4'], ['100%', '#d8bfa8']])
-    + tag('clipPath', { id: 'preview-room' }, box(25, 28, 425, 244, 16, '#fff')),
-    box(0, 0, 640, 300, 18, ink('preview-ground'))
-    + box(23, 26, 429, 248, 17, '#b6987d', { 'fill-opacity': 0.48 })
-    + group(group(stage, { transform: 'translate(25 26) scale(.443)' }), { 'clip-path': ink('preview-room') })
+    gradient('linearGradient', 'preview-ground', { x2: '100%', y2: '100%' }, [['0%', '#333835'], ['100%', '#1a2020']])
+    + tag('clipPath', { id: 'preview-room' }, box(stageX, stageY, stageWidth, stageHeight, 9, '#fff')),
+    box(0, 0, 640, 300, 14, ink('preview-ground'))
+    + box(stageX - 1, stageY - 1, stageWidth + 2, stageHeight + 2, 10, '#7e735e', { 'fill-opacity': 0.65 })
+    + group(group(stage, { transform: 'translate(' + px(stageX) + ' ' + px(stageY) + ') scale(' + stageScale + ')' }),
+      { 'clip-path': ink('preview-room') })
     + details,
   )
 }

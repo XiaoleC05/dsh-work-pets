@@ -2,7 +2,7 @@ export const SUB_SEATS = ['sub1', 'sub2', 'sub3', 'sub4', 'sub5']
 export const STANDBY_COUNT = 3
 const TOOL_ACTIONS = { terminal: 'terminal', write: 'write', read: 'read', net: 'net', work: 'work' }
 const SEAT_WAIT_KINDS = new Set(['approval', 'question', 'plan-review', 'other'])
-const SEAT_FALLBACK_SPECIES = ['capybara', 'owl', 'beaver', 'fox', 'frog', 'duck']
+const SEAT_FALLBACK_SPECIES = ['marvis']
 
 export function pendingWaitKind(pending) {
   if (pending === undefined || pending === null) return null
@@ -268,7 +268,7 @@ function seatPersonaEntries(previous) {
 /**
  * Stable actor personas: agentId -> species.
  *
- * The root uses the main seat's species (capybara in the shipped manifest). Children draw
+ * The root uses the main seat's species (marvis in the shipped manifest). Children draw
  * from the remaining actor keys, preferring the least-used species among current active
  * children and breaking ties by manifest actor order. Existing assignments, including
  * inactive ones kept by the caller, never change. Pass an empty Map after a root switch.
@@ -296,7 +296,7 @@ export function planPersonas(manifest, activeIds, previous, rootId) {
   let pool
   if (actorKeys.length > 0) {
     if (mainSpecies !== null && actorKeys.includes(mainSpecies)) rootSpecies = mainSpecies
-    else if (actorKeys.includes('capybara')) rootSpecies = 'capybara'
+    else if (actorKeys.includes(SEAT_FALLBACK_SPECIES[0])) rootSpecies = SEAT_FALLBACK_SPECIES[0]
     else rootSpecies = actorKeys[0]
     pool = actorKeys.filter(species => species !== rootSpecies)
   } else {

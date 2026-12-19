@@ -1,7 +1,7 @@
 {
   "name": "dsh-work-pets",
-  "version": "0.5.0",
-  "description": "DSH 右侧栏 2.5D 等距动物办公室与值班台：六工位、三候场位沿走廊图调度真实智能体，提供值班概览、可搜索名册、近期动态与快捷键。",
+  "version": "0.7.0",
+  "description": "DSH 动物办公室。六个工位和三个候场位显示真实智能体状态，支持展开查看场景和值班台。",
   "private": true,
   "type": "module",
   "author": "XiaoleC05",

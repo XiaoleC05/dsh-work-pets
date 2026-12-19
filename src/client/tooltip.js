@@ -133,9 +133,18 @@ export function createTooltip(React) {
       const bubble = bubbleRef.current
       const anchor = anchorRef.current
       if (!bubble || !anchor) return undefined
+      const host = typeof window !== 'undefined' ? window : null
+      const scene = anchor.closest?.('.wp-office-scene')
+      const stage = anchor.closest?.('.wp-stage-host')
       const fit = () => {
         if (typeof anchor.getBoundingClientRect !== 'function' || typeof bubble.getBoundingClientRect !== 'function') return
         const rect = anchor.getBoundingClientRect()
+        const clip = scene?.getBoundingClientRect()
+        if (anchor.isConnected === false || rect.bottom <= rect.top || rect.right <= rect.left
+          || (clip && (rect.bottom <= clip.top || rect.top >= clip.bottom || rect.right <= clip.left || rect.left >= clip.right))) {
+          withdraw()
+          return
+        }
         const measured = bubble.getBoundingClientRect()
         const width = measured && measured.width > 0 ? measured.width : (bubble.offsetWidth || 0)
         const height = measured && measured.height > 0 ? measured.height : (bubble.offsetHeight || 0)
@@ -156,13 +165,21 @@ export function createTooltip(React) {
       fit()
       let observer = null
       if (typeof ResizeObserver === 'function') {
-        try { observer = new ResizeObserver(fit); observer.observe(bubble) } catch { observer = null }
+        observer = new ResizeObserver(fit)
+        for (const element of [bubble, anchor, stage, scene]) {
+          if (element) observer.observe(element)
+        }
       }
-      const host = typeof window !== 'undefined' ? window : null
-      if (host && typeof host.addEventListener === 'function') host.addEventListener('resize', fit)
+      const onScroll = event => {
+        const target = event.target
+        if (target === host || target === anchor.ownerDocument || target?.contains?.(anchor)) withdraw()
+      }
+      host?.addEventListener?.('resize', fit)
+      host?.addEventListener?.('scroll', onScroll, true)
       return () => {
-        if (observer && typeof observer.disconnect === 'function') observer.disconnect()
-        if (host && typeof host.removeEventListener === 'function') host.removeEventListener('resize', fit)
+        observer?.disconnect()
+        host?.removeEventListener?.('resize', fit)
+        host?.removeEventListener?.('scroll', onScroll, true)
       }
     }, [visible, side, align, gap, maxWidth, label])
 

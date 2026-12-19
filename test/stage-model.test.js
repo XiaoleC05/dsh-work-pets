@@ -2,9 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { projectPoint } from '../src/shared/iso.js'
+import { ACTOR_HEIGHT, HEAD_TOP_Y } from '../scripts/art/actors.mjs'
 import {
-  STAGE_SPRITE, STAGE_Z, actorAnchor, actorArtPath, actorDepth, actorStageBounds, buildStageObjects, depthZIndex, deskDepth,
-  fitStageScale, placeStageLabels, travelPlan,
+  STAGE_SPRITE, STAGE_Z, actorAnchor, actorArtPath, actorDepth, actorStageBounds, buildStageObjects, chairPlacement, depthZIndex,
+  deskDepth, deskScreenRect, compactTouchPads, fitStageScale, placeStageLabels, travelPlan,
 } from '../src/client/stage-model.js'
 
 const shipped = JSON.parse(readFileSync(new URL('../assets/manifest.json', import.meta.url), 'utf8'))
@@ -19,14 +20,53 @@ const fullItems = () => new Map([
   ['c', item('c')], ['d', item('d')], ['e', item('e')],
 ])
 
-test('desks sit in front of their own actors by world depth', () => {
+test('desks sit behind their own actors by world depth', () => {
   for (const seat of manifest.seats) {
-    assert.ok(deskDepth(seat) > actorDepth(seat), seat.id)
+    assert.ok(deskDepth(seat, manifest.stage.projection) < actorDepth(seat, manifest.stage.projection), seat.id)
   }
   const anchor = actorAnchor(manifest.seats[0], manifest.stage.projection)
-  assert.ok(Math.abs(anchor.x - 465.6) < 1e-9)
-  assert.ok(Math.abs(anchor.y - 207.6) < 1e-9)
-  assert.ok(Math.abs(anchor.depth - 4.2) < 1e-9)
+  assert.ok(Math.abs(anchor.x - 423) < 1e-9)
+  assert.ok(Math.abs(anchor.y - 187.6) < 1e-9)
+  assert.ok(Math.abs(anchor.depth - 2.8) < 1e-9)
+})
+
+test('all six chairs stand in front of their occupants with the desk behind, even across a handover', () => {
+  for (const plan of [fullSeats, { seats: fullSeats }]) {
+    const objects = buildStageObjects(shipped, plan, fullItems())
+    const chairs = objects.filter(object => object.kind === 'chair')
+    assert.equal(chairs.length, shipped.seats.length)
+    for (const chair of chairs) {
+      const { id } = chair.seat
+      const actor = objects.find(object => object.agentId === fullSeats[id])
+      const desk = objects.find(object => object.key === 'desk:' + id)
+      assert.equal(chair.key, 'chair:' + id)
+      assert.equal(chair.art, 'stage/chair.svg')
+      assert.equal(chair.left + chair.width / 2, actor.anchor.x)
+      assert.ok(chair.top > actor.anchor.y - 89 && chair.top < actor.anchor.y, id)
+      assert.ok(desk.zIndex < actor.zIndex && actor.zIndex < chair.zIndex, id)
+    }
+  }
+  const empty = buildStageObjects(shipped, { seats: {} }, new Map())
+  assert.equal(empty.filter(object => object.kind === 'chair').length, 6)
+  const items = fullItems()
+  items.set('departing', { ...item('departing'), phase: 'leave', placement: { kind: 'seat', seatId: 'sub1' } })
+  const atDesk = buildStageObjects(shipped, { seats: fullSeats }, items).filter(o => o.seat.id === 'sub1')
+  assert.deepEqual(atDesk.map(o => o.kind), ['desk', 'actor', 'actor', 'chair'])
+})
+
+test('the monitor screen stays above the seated head and the chair covers the body', () => {
+  for (const seat of shipped.seats) {
+    const { id, cell, desk } = seat
+    const p = shipped.stage.projection
+    const anchor = projectPoint(cell, p)
+    const screen = deskScreenRect(seat, p)
+    const headTop = anchor.y - STAGE_SPRITE.height + (HEAD_TOP_Y / ACTOR_HEIGHT) * STAGE_SPRITE.height
+    assert.ok(screen.top + screen.height <= headTop, id + ' screen bottom ' + (screen.top + screen.height) + ' vs head top ' + headTop)
+    const chair = chairPlacement(seat, p)
+    assert.equal(chair.left + chair.width / 2, anchor.x)
+    assert.ok(chair.top >= headTop && chair.top < anchor.y, id)
+    assert.ok(desk.y + desk.depth <= cell.y, id + ' desk stays behind the seat')
+  }
 })
 
 test('stage objects are painter-sorted and include only occupied actors', () => {
@@ -34,11 +74,11 @@ test('stage objects are painter-sorted and include only occupied actors', () => 
   assert.equal(objects.length, 12)
   for (let i = 1; i < objects.length; i++) assert.ok(objects[i - 1].depth <= objects[i].depth)
   const actorKeys = objects.filter(object => object.kind === 'actor').map(object => object.key)
-  assert.deepEqual(actorKeys, ['actor:root', 'actor:c', 'actor:a', 'actor:d', 'actor:b', 'actor:e'])
+  assert.deepEqual(actorKeys, ['actor:root', 'actor:a', 'actor:b', 'actor:c', 'actor:d', 'actor:e'])
   for (const seat of manifest.seats) {
     const actorIndex = objects.findIndex(object => object.kind === 'actor' && object.seat.id === seat.id)
     const deskIndex = objects.findIndex(object => object.kind === 'desk' && object.seat.id === seat.id)
-    assert.ok(actorIndex >= 0 && deskIndex > actorIndex, seat.id)
+    assert.ok(actorIndex >= 0 && deskIndex < actorIndex, seat.id)
   }
   const partial = buildStageObjects(manifest, { ...fullSeats, sub2: null, sub5: null }, fullItems())
   assert.equal(partial.filter(object => object.kind === 'desk').length, 6)
@@ -54,7 +94,7 @@ test('a full backdrop art slot replaces fallback desk objects', () => {
   assert.equal(objects.some(object => object.key.startsWith('desk:')), false)
 })
 
-test('a painted desk stays between its seated actor and an actor passing in front', () => {
+test('a painted desk stays behind its seated actor and behind a nearer actor', () => {
   const art = structuredClone(manifest)
   art.stage.art = { backdrop: 'stage/backdrop.svg', desks: { main: 'stage/desks/main.svg' } }
   for (const plan of [fullSeats, { seats: fullSeats }]) {
@@ -64,16 +104,16 @@ test('a painted desk stays between its seated actor and an actor passing in fron
     const [desk] = desks
     assert.equal(desk.key, 'desk:main')
     assert.equal(desk.art, 'stage/desks/main.svg')
-    assert.ok(desk.zIndex > objects.find(object => object.agentId === 'root').zIndex)
+    assert.ok(desk.zIndex < objects.find(object => object.agentId === 'root').zIndex)
     assert.ok(desk.zIndex < objects.find(object => object.agentId === 'c').zIndex)
   }
 })
 
 test('travel plans are continuous screen-space vectors from the entrance', () => {
   const main = travelPlan(manifest.seats[0], manifest)
-  assert.equal(Number(main.dx.toFixed(1)), 79.2)
-  assert.equal(Number(main.dy.toFixed(1)), 293.4)
-  assert.equal(main.duration, 620)
+  assert.equal(Number(main.dx.toFixed(1)), 384)
+  assert.equal(Number(main.dy.toFixed(1)), 434.2)
+  assert.equal(main.duration, 1050)
   for (const seat of manifest.seats) {
     const plan = travelPlan(seat, manifest)
     assert.ok(plan.duration >= 620 && plan.duration <= 1050)
@@ -94,10 +134,10 @@ test('stage scale is continuous and capped at 1x instead of integer pixel steps'
 
 test('actor art clips are optional and fall back when an action is missing', () => {
   const art = structuredClone(manifest)
-  assert.equal(actorArtPath(art, 'capybara', 'think'), null)
-  art.actors.capybara.art = { clips: { think: 'actors/capybara/think.webp' } }
-  assert.equal(actorArtPath(art, 'capybara', 'think'), 'actors/capybara/think.webp')
-  assert.equal(actorArtPath(art, 'capybara', 'wait'), null)
+  assert.equal(actorArtPath(art, 'marvis', 'think'), null)
+  art.actors.marvis.art = { clips: { think: 'actors/marvis/think.webp' } }
+  assert.equal(actorArtPath(art, 'marvis', 'think'), 'actors/marvis/think.webp')
+  assert.equal(actorArtPath(art, 'marvis', 'wait'), null)
   assert.equal(actorArtPath(art, 'unknown', 'think'), null)
 })
 
@@ -111,10 +151,7 @@ const standbyPlan = {
   standby: { 'standby-1': 'f', 'standby-2': 'g', 'standby-3': 'h' },
 }
 const standbyItems = () => new Map(allIds.map(id => [id, item(id)]))
-const standbySpecies = new Map([
-  ['root', 'capybara'], ['a', 'owl'], ['b', 'owl'], ['c', 'fox'], ['d', 'frog'], ['e', 'duck'],
-  ['f', 'frog'], ['g', 'beaver'], ['h', 'duck'],
-])
+const standbySpecies = new Map(allIds.map(id => [id, 'marvis']))
 
 test('painted targets cover the face and feet without touching the diagonally adjacent row', () => {
   const anchors = manifest.seats.map(seat => actorAnchor(seat, manifest.stage.projection))
@@ -156,6 +193,90 @@ test('waiting and selected labels stay inside the stage and outside other hit ar
   }
 })
 
+test('front office anchors names at occupied desks and waiting bays', () => {
+  const items = standbyItems()
+  items.get('b').activity.waiting = true
+  items.get('f').activity.waiting = true
+  items.get('e').phase = 'enter'
+  const actors = buildStageObjects(manifest, standbyPlan, items, standbySpecies).filter(object => object.kind === 'actor')
+  const { width: stageWidth, height: stageHeight, projection } = manifest.stage
+  for (const width of [276, 336, 536, 559, 560, 936]) {
+    const scale = fitStageScale(width, stageWidth)
+    const labels = placeStageLabels(actors, 'h', scale, width, stageHeight * scale, projection)
+    const expected = ['root', 'a', 'b', 'c', 'd', 'f', 'g', 'h']
+    assert.deepEqual([...labels.keys()].sort(), expected.sort(), width)
+    for (const [id, label] of labels) {
+      const owner = actors.find(actor => actor.agentId === id)
+      if (owner.seat) near(label.left + label.width / 2, owner.anchor.x * scale)
+      else assert.ok(Math.abs(label.left + label.width / 2 - owner.anchor.x * scale) < label.width / 2, id)
+      assert.equal(label.kind, owner.seat ? 'desk' : 'standby')
+      assert.equal(label.twoLine, width >= 420, id + ' at ' + width)
+      if (owner.seat) near(label.top + label.height / 2, (owner.anchor.y - 17) * scale)
+      else assert.ok(label.top > owner.anchor.y * scale, id)
+      assert.ok(label.top + label.height < stageHeight * scale)
+    }
+  }
+})
+
+test('wide waiting bay plates have separate clickable spaces even when all three need attention', () => {
+  const items = standbyItems()
+  for (const actor of items.values()) actor.activity.waiting = true
+  const actors = buildStageObjects(manifest, standbyPlan, items, standbySpecies).filter(object => object.kind === 'actor')
+  for (const width of [276, 336, 396, 536, 560, 744, 940]) {
+    const scale = fitStageScale(width, manifest.stage.width)
+    const labels = placeStageLabels(actors, 'g', scale, width, manifest.stage.height * scale, manifest.stage.projection)
+    assert.equal(labels.size, 9, 'all waiting people should be identifiable at ' + width)
+    const bays = ['f', 'g', 'h'].map(id => labels.get(id))
+    assert.ok(bays[0].left + bays[0].width + 1 <= bays[1].left, 'first and second at ' + width)
+    assert.ok(bays[1].left + bays[1].width + 1 <= bays[2].left, 'second and third at ' + width)
+  }
+})
+
+test('compact touch pads stay separate without changing body targets or following departing actors', () => {
+  const items = standbyItems()
+  const actors = buildStageObjects(manifest, standbyPlan, items, standbySpecies).filter(obj => obj.kind === 'actor')
+  for (const width of [259, 276, 336, 396, 536]) {
+    const scale = fitStageScale(width, manifest.stage.width)
+    const pads = compactTouchPads(actors, scale)
+    assert.equal(pads.size, 9)
+    for (const [id, a] of pads) {
+      assert.ok(a.left >= 0 && a.top >= 0 && a.left + a.width <= width && a.top + a.height <= manifest.stage.height * scale)
+      assert.equal(a.width, 44)
+      assert.equal(a.height, 44)
+      for (const [other, b] of pads) {
+        if (id === other) continue
+        assert.ok(Math.abs(a.left - b.left) >= 44 || Math.abs(a.top - b.top) >= 44, id + ' and ' + other)
+      }
+    }
+  }
+  assert.equal(compactTouchPads(actors, 1).size, 0)
+  items.get('f').phase = 'leave'
+  assert.equal(compactTouchPads(actors, 0.35).has('f'), false)
+})
+
+test('changing focus cannot move a waiting name into another touch target', () => {
+  const items = standbyItems()
+  items.get('f').activity.waiting = true
+  const actors = buildStageObjects(manifest, standbyPlan, items, standbySpecies).filter(obj => obj.kind === 'actor')
+  for (const width of [276, 296, 336, 396, 536]) {
+    const scale = fitStageScale(width, manifest.stage.width)
+    const pads = compactTouchPads(actors, scale)
+    const labels = selected => placeStageLabels(actors, selected, scale, width, manifest.stage.height * scale, manifest.stage.projection)
+    const waiting = labels(null).get('f')
+    for (const id of ['f', 'g', 'h']) {
+      const visible = labels(id)
+      assert.deepEqual(visible.get('f'), waiting)
+      for (const [name, plate] of visible) {
+        for (const [other, pad] of pads) {
+          if (other === name) continue
+          assert.ok(plate.left + plate.width <= pad.left || plate.left >= pad.left + pad.width
+            || plate.top >= pad.top + pad.height || plate.top + plate.height <= pad.top, width + ' ' + name + ' and ' + other)
+        }
+      }
+    }
+  }
+})
+
 test('z-index helpers keep world objects below foreground, chips and tooltips', () => {
   assert.deepEqual(STAGE_Z, { worldBase: 1, depthScale: 4, foreground: 94, chips: 96 })
   assert.equal(depthZIndex(4.22), 18)
@@ -164,11 +285,11 @@ test('z-index helpers keep world objects below foreground, chips and tooltips', 
   assert.equal(depthZIndex(Number.NaN), 1)
   assert.ok(STAGE_Z.foreground < 100 && STAGE_Z.chips < 100)
   for (const seat of manifest.seats) {
-    assert.ok(depthZIndex(deskDepth(seat)) > depthZIndex(actorDepth(seat)), seat.id)
-    assert.ok(depthZIndex(deskDepth(seat)) < STAGE_Z.foreground, seat.id)
+    assert.ok(depthZIndex(deskDepth(seat, manifest.stage.projection)) < depthZIndex(actorDepth(seat, manifest.stage.projection)), seat.id)
+    assert.ok(depthZIndex(deskDepth(seat, manifest.stage.projection)) < STAGE_Z.foreground, seat.id)
   }
   for (const node of manifest.navigation.nodes) {
-    assert.ok(depthZIndex(node.x + node.y + 0.02) < STAGE_Z.foreground, node.id)
+    assert.ok(depthZIndex(node.y + 0.02) < STAGE_Z.foreground, node.id)
   }
 })
 
@@ -206,7 +327,7 @@ test('new buildStageObjects renders six seats plus three standby actors with sta
     assert.equal(actor.anchor.x, actorAnchor(seat, manifest.stage.projection).x)
     assert.equal(actor.anchor.y, actorAnchor(seat, manifest.stage.projection).y)
     assert.deepEqual(actor.point, { x: actor.anchor.x, y: actor.anchor.y })
-    assert.equal(actor.depth, actorDepth(seat))
+    assert.equal(actor.depth, actorDepth(seat, manifest.stage.projection))
     assert.equal(actor.item, items.get(actor.agentId))
     assert.equal(byKey.has(actor.key), true)
   }
@@ -230,11 +351,11 @@ test('new buildStageObjects renders six seats plus three standby actors with sta
     assert.ok(index < 3)
   }
 
-  // speciesById is the actor persona, not the desk theme: b sits at sub2 (beaver theme) but is an owl.
+  // 单一物种：座位主题与角色 persona 都是 marvis。
   const b = actors.find(object => object.agentId === 'b')
-  assert.equal(manifest.seats.find(seat => seat.id === 'sub2').species, 'beaver')
-  assert.equal(b.species, 'owl')
-  assert.equal(byKey.get('desk:sub2').seat.species, 'beaver')
+  assert.equal(manifest.seats.find(seat => seat.id === 'sub2').species, 'marvis')
+  assert.equal(b.species, 'marvis')
+  assert.equal(byKey.get('desk:sub2').seat.species, 'marvis')
 })
 
 test('new buildStageObjects reads persona/species fallbacks and lookup shapes', () => {
@@ -250,7 +371,7 @@ test('new buildStageObjects reads persona/species fallbacks and lookup shapes', 
   ])
   const fromFields = buildStageObjects(manifest, plan, items)
   assert.equal(fromFields.find(object => object.agentId === 'a').species, 'duck')
-  assert.equal(fromFields.find(object => object.agentId === 'root').species, 'capybara')
+  assert.equal(fromFields.find(object => object.agentId === 'root').species, 'marvis')
   assert.equal(fromFields.find(object => object.agentId === 'f').species, 'fox')
   assert.equal(fromFields.find(object => object.agentId === 'g').species, 'beaver')
 
@@ -281,10 +402,10 @@ test('new buildStageObjects keeps departing transition actors alongside a backfi
   assert.equal(leaving.item.transition.action, 'leave')
   assert.deepEqual(leaving.placement, { kind: 'seat', seatId: 'sub1' })
   assert.equal(leaving.seat.id, 'sub1')
-  assert.equal(leaving.depth, actorDepth(seat))
+  assert.equal(leaving.depth, actorDepth(seat, manifest.stage.projection))
   assert.equal(leaving.species, 'duck')
   assert.equal(arriving.seat.id, 'sub1')
-  assert.equal(arriving.depth, actorDepth(seat))
+  assert.equal(arriving.depth, actorDepth(seat, manifest.stage.projection))
   assert.equal(arriving.species, 'frog')
   assert.equal(new Set(actors.map(object => object.key)).size, 4)
   assert.equal(actors.some(object => object.agentId === 'overflow'), false)

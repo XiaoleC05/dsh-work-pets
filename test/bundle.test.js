@@ -19,9 +19,9 @@ function walk(dir) {
   })
 }
 
-test('the generated client renders the isometric stage and never uses pixelated sprites', () => {
+test('the generated client renders the front office and never uses pixelated sprites', () => {
   for (const marker of [
-    'isometric-2.5d', 'wp-backdrop-svg', 'wp-actor-button', 'wp-actor-art',
+    'front-2.5d', 'wp-backdrop-svg', 'wp-actor-button', 'wp-actor-art',
     'wp-actor-travel', 'wp-cheer', 'wp-clay', 'wp-portrait-fallback',
     'wp-duty-bar', 'wp-duty-stats', 'wp-roster', 'wp-activity', 'wp-shortcut-help',
     'wp-stage-foreground', 'wp-office-console-head', 'routeKeyframes', 'depthZIndex',

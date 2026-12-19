@@ -300,6 +300,39 @@ test('onlyWhenClipped waits for real overflow and unmount clears listeners', () 
   } finally { harness.dispose() }
 })
 
+test('pane resize follows a focused anchor and internal scrolling clears the fixed bubble', () => {
+  const rect = anchorAt(200, 380)
+  const harness = makeHarness({ anchor: rect })
+  const previousObserver = globalThis.ResizeObserver
+  const observed = new Set()
+  let measure
+  globalThis.ResizeObserver = class {
+    constructor(callback) { measure = callback }
+    observe(el) { observed.add(el) }
+    disconnect() { observed.clear() }
+  }
+  try {
+    const props = tooltipProps()
+    const tree = harness.render(props)
+    findNode(tree, node => node.type === 'button').props.onFocus({})
+    harness.render(props)
+    assert.ok(observed.has(harness.anchorNode))
+    Object.assign(rect, anchorAt(460, 510))
+    measure()
+    assert.equal(harness.bubbleNode.style.left, '471px')
+    assert.equal(harness.bubbleNode.style.top, '502px')
+    const scroller = { contains: el => el === harness.anchorNode }
+    for (const listener of harness.dom.winListeners.get('scroll') ?? []) listener({ target: scroller })
+    assert.equal(findNode(harness.render(props), node => node.props?.role === 'tooltip'), null)
+    assert.equal(observed.size, 0)
+    assert.equal(harness.dom.winListeners.get('scroll')?.size, 0)
+  } finally {
+    harness.dispose()
+    if (previousObserver === undefined) delete globalThis.ResizeObserver
+    else globalThis.ResizeObserver = previousObserver
+  }
+})
+
 test('a visible bubble repositions when its label changes', () => {
   const harness = makeHarness({ anchor: { left: 100, right: 160, top: 700, bottom: 728, width: 60, height: 28 } })
   try {

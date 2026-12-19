@@ -3,10 +3,19 @@ import { projectPoint } from '../shared/iso.js'
 /** 名字避让范围包含动作边缘和回退图形。 */
 export const ACTOR_FOOTPRINT = Object.freeze({ width: 88, height: 112 })
 export const STAGE_SPRITE = Object.freeze({ width: 80, height: 102 })
-// 对角紧邻的两排脚底相差 89.1 个舞台像素。
+/** 共享椅子图层：背面视角，画在画布左上角，按座位锚点定位在角色前面。rise 为盒顶高出座位锚点的像素，ahead 为领先角色的深度。 */
+export const STAGE_CHAIR = Object.freeze({ width: 84, height: 57, rise: 34, ahead: 0.3 })
+/** 桌面显示器：位于桌子后缘中线，屏幕朝向观众。屏幕矩形相对显示器原点。 */
+export const DESK_MONITOR = Object.freeze({ centerX: 0.5, offsetY: 0, screenX: -38, screenY: -20, screenWidth: 76, screenHeight: 41 })
 const ACTOR_TARGET = { width: 76, height: 89, minimum: 24 }
 const LABEL_HEIGHT = 22
 const LABEL_GAP = 6
+const FRONT_NAMEPLATE_MIN_WIDTH = 0
+export const TWO_LINE_MIN_WIDTH = 420
+const MIN_PLATE_WIDTH = 48
+const BAY_SPACING = MIN_PLATE_WIDTH + 2
+const STAGE_LABEL_MARGIN = 4
+const LEGACY_PROJECTION = Object.freeze({ tileWidth: 72, tileHeight: 36, originX: 480, originY: 132, elevation: 45 })
 
 /** 舞台各层 z-index。世界对象的 z-index 由 depthZIndex 计算，必须低于前景与标签。 */
 export const STAGE_Z = Object.freeze({ worldBase: 1, depthScale: 4, foreground: 94, chips: 96 })
@@ -17,18 +26,44 @@ export function depthZIndex(depth) {
   return STAGE_Z.worldBase + Math.round(value * STAGE_Z.depthScale)
 }
 
-/** 角色绘制深度：同一工位里桌子在角色前面约 0.68 格。 */
-export function actorDepth(seat) {
-  return seat.cell.x + seat.cell.y + 0.02
+export function actorDepth(seat, projection) {
+  return projectPoint(seat.cell, projection ?? LEGACY_PROJECTION).depth + 0.02
 }
 
-export function deskDepth(seat) {
+export function deskDepth(seat, projection) {
   const { desk } = seat
-  return desk.x + desk.width / 2 + desk.y + desk.depth / 2
+  return projectPoint({ x: desk.x + desk.width / 2, y: desk.y + desk.depth / 2 }, projection ?? LEGACY_PROJECTION).depth
 }
 
 export function actorAnchor(seat, projection) {
   return projectPoint({ x: seat.cell.x, y: seat.cell.y, z: 0 }, projection)
+}
+
+/** 椅子盒子与深度：水平中心对齐座位锚点，深度略大于同座角色（椅子在角色前面）。 */
+export function chairPlacement(seat, projection) {
+  const anchor = actorAnchor(seat, projection)
+  const depth = anchor.depth + STAGE_CHAIR.ahead
+  return {
+    left: anchor.x - STAGE_CHAIR.width / 2,
+    top: anchor.y - STAGE_CHAIR.rise,
+    width: STAGE_CHAIR.width,
+    height: STAGE_CHAIR.height,
+    depth,
+  }
+}
+
+/** 显示器屏幕在舞台坐标中的矩形，运行时在这里叠加当前工作内容。 */
+export function deskScreenRect(seat, projection) {
+  const p = projection ?? LEGACY_PROJECTION
+  const deskX = p.originX + seat.desk.x * p.tileWidth
+  const deskW = seat.desk.width * p.tileWidth
+  const top = p.originY + seat.desk.y * p.tileHeight - seat.desk.height * p.elevation
+  return {
+    left: deskX + deskW * DESK_MONITOR.centerX + DESK_MONITOR.screenX,
+    top: top + DESK_MONITOR.offsetY + DESK_MONITOR.screenY,
+    width: DESK_MONITOR.screenWidth,
+    height: DESK_MONITOR.screenHeight,
+  }
 }
 
 export function actorStageBounds(anchor, scale) {
@@ -42,21 +77,95 @@ function overlaps(a, b) {
     && a.top < b.top + b.height && a.top + a.height > b.top
 }
 
-export function placeStageLabels(actors, selected, scale, stageWidth, stageHeight) {
+function frontNameplate(actor, scale, projection, stageWidth) {
+  const desk = actor.seat?.desk
+  const twoLine = stageWidth >= TWO_LINE_MIN_WIDTH
+  const width = Math.max(MIN_PLATE_WIDTH, Math.round((desk ? 96 : 84) * scale))
+  const height = twoLine ? 30 : (scale < 0.55 ? 16 : 18)
+  if (desk) {
+    // 名牌贴在椅子背面中央；高度固定，所以按椅背中线上下居中。
+    return {
+      left: actor.anchor.x * scale - width / 2,
+      top: (actor.anchor.y - STAGE_CHAIR.rise / 2) * scale - height / 2,
+      width, height, kind: 'desk', twoLine,
+    }
+  }
+  return {
+    left: actor.anchor.x * scale - width / 2,
+    top: actor.anchor.y * scale + Math.max(1, 4 * scale), width, height, kind: 'standby', twoLine,
+  }
+}
+
+// Share any shortage of space between the two ends of a row.
+function separate(boxes, axis, pitch) {
+  boxes.sort((a, b) => a[axis] - b[axis])
+  let shift = 0
+  for (let i = 1; i < boxes.length; i++) {
+    const gap = Math.max(0, boxes[i - 1][axis] + pitch - boxes[i][axis])
+    boxes[i][axis] += gap
+    shift = Math.max(shift, gap)
+  }
+  for (const box of boxes) box[axis] -= shift / 2
+}
+
+// Reserve each occupied bay even when its label is hidden.
+function bayCenters(actors, scale) {
+  const bays = actors.filter(actor => actor.placement?.kind === 'standby' && (actor.item.phase || 'present') === 'present')
+    .map(actor => ({ id: actor.agentId, x: actor.anchor.x * scale }))
+  separate(bays, 'x', BAY_SPACING)
+  return new Map(bays.map(bay => [bay.id, bay.x]))
+}
+
+export function compactTouchPads(actors, scale) {
+  const size = 44
+  const pads = new Map()
+  if (scale * ACTOR_TARGET.width >= size) return pads
+  const centers = bayCenters(actors, scale)
+  const rows = new Map()
+  for (const { agentId, anchor, item } of actors) {
+    if ((item.phase || 'present') !== 'present') continue
+    const row = rows.get(anchor.y) ?? { top: (anchor.y - 38) * scale - size / 2, members: [] }
+    row.members.push({ agentId, left: (centers.get(agentId) ?? anchor.x * scale) - size / 2 })
+    rows.set(anchor.y, row)
+  }
+  separate([...rows.values()], 'top', size + 1)
+  for (const { top, members } of rows.values()) {
+    for (const { agentId, left } of members) pads.set(agentId, { left, top, width: size, height: size })
+  }
+  return pads
+}
+
+export function placeStageLabels(actors, selected, scale, stageWidth, stageHeight, projection) {
+  const front = projection?.mode === 'front'
+  const labelEveryone = front && stageWidth >= FRONT_NAMEPLATE_MIN_WIDTH
   const painted = actors.map(({ anchor }) => ({
     left: (anchor.x - ACTOR_FOOTPRINT.width / 2) * scale,
     top: (anchor.y - ACTOR_FOOTPRINT.height) * scale,
     width: ACTOR_FOOTPRINT.width * scale, height: ACTOR_FOOTPRINT.height * scale,
   }))
-  const occupied = painted.concat(actors.map(({ anchor }) => actorStageBounds(anchor, scale)))
+  const hitAreas = actors.map(({ anchor }) => actorStageBounds(anchor, scale))
   const order = actors.map((actor, index) => ({ actor, index }))
     .filter(({ actor }) => (actor.item.phase || 'present') === 'present'
-      && (actor.agentId === selected || actor.item.activity?.waiting))
+      && (actor.agentId === selected || actor.item.activity?.waiting || labelEveryone))
     .sort((a, b) => Number(b.actor.agentId === selected) - Number(a.actor.agentId === selected))
+  const centers = front ? bayCenters(actors, scale) : null
   const width = Math.min(120, Math.max(64, Math.round(stageWidth * 0.21)))
   const height = LABEL_HEIGHT
   const labels = new Map()
+  const fits = (box, ownerIndex = -1) => box.left >= STAGE_LABEL_MARGIN && box.top >= STAGE_LABEL_MARGIN
+    && box.left + box.width <= stageWidth - STAGE_LABEL_MARGIN
+    && box.top + box.height <= stageHeight - STAGE_LABEL_MARGIN
+    && !painted.some((other, index) => index !== ownerIndex && overlaps(box, other))
+    && !hitAreas.some((other, index) => index !== ownerIndex && overlaps(box, other))
+    && ![...labels.values()].some(other => overlaps(box, other))
   for (const { actor, index } of order) {
+    if (front) {
+      const box = frontNameplate(actor, scale, projection, stageWidth)
+      const bay = centers.get(actor.agentId)
+      if (bay !== undefined) box.left = bay - box.width / 2
+      if (fits(box, index)) labels.set(actor.agentId, box)
+      continue
+    }
     const figure = painted[index]
     const center = figure.left + figure.width / 2
     const middle = figure.top + (figure.height - height) / 2
@@ -71,9 +180,8 @@ export function placeStageLabels(actors, selected, scale, stageWidth, stageHeigh
     ]
     for (const [x, y] of positions) {
       const box = { left: Math.max(4, Math.min(x, stageWidth - width - 4)), top: y, width, height }
-      if (y < 4 || y + height > stageHeight - 4 || occupied.some(other => overlaps(box, other))) continue
+      if (!fits(box)) continue
       labels.set(actor.agentId, box)
-      occupied.push(box)
       break
     }
   }
@@ -111,11 +219,20 @@ function stageHasBackdrop(manifest) {
   return typeof manifest.stage?.art?.backdrop === 'string' && manifest.stage.art.backdrop !== ''
 }
 
+function stageChairObject(manifest, seat, order) {
+  const path = manifest.stage?.art?.chair
+  if (typeof path !== 'string' || path === '') return null
+  const box = chairPlacement(seat, manifest.stage.projection)
+  return {
+    kind: 'chair', key: 'chair:' + seat.id, seat, art: path, ...box, zIndex: depthZIndex(box.depth), order,
+  }
+}
+
 function stageDeskObject(manifest, seat, hasBackdrop, order) {
   const path = manifest.stage?.art?.desks?.[seat.id]
   const art = typeof path === 'string' && path !== '' ? path : null
   if (hasBackdrop && art === null) return null
-  const depth = deskDepth(seat)
+  const depth = deskDepth(seat, manifest.stage.projection)
   return { kind: 'desk', key: 'desk:' + seat.id, seat, art, depth, zIndex: depthZIndex(depth), order }
 }
 
@@ -254,6 +371,11 @@ function stageBuildLegacyObjects(manifest, seatMap, items) {
   const objects = []
   let order = 0
   for (const seat of manifest.seats) {
+    const chair = stageChairObject(manifest, seat, order)
+    if (chair !== null) {
+      objects.push(chair)
+      order++
+    }
     const desk = stageDeskObject(manifest, seat, hasBackdrop, order)
     if (desk !== null) {
       objects.push(desk)
@@ -264,7 +386,7 @@ function stageBuildLegacyObjects(manifest, seatMap, items) {
     if (item) {
       const agentId = item.agent?.id ?? id
       const anchor = actorAnchor(seat, manifest.stage.projection)
-      const depth = actorDepth(seat)
+      const depth = actorDepth(seat, manifest.stage.projection)
       objects.push({
         kind: 'actor',
         key: 'actor:' + agentId,
@@ -340,6 +462,11 @@ function stageBuildPlanObjects(manifest, plan, items, speciesById) {
   }
 
   for (const seat of manifest.seats) {
+    const chair = stageChairObject(manifest, seat, order)
+    if (chair !== null) {
+      objects.push(chair)
+      order++
+    }
     const desk = stageDeskObject(manifest, seat, hasBackdrop, order)
     if (desk !== null) {
       objects.push(desk)
